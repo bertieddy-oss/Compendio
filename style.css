@@ -232,3 +232,60 @@ input[type=range]{width:120px;min-height:44px;accent-color:var(--blood)}
 button:disabled{opacity:.45;cursor:not-allowed}
 @media(max-width:600px){.dg-wrap{max-height:62vh}}
 @media(max-width:999px){.dg-main{order:-1}}
+
+/* ---------- incontri ---------- */
+.inc{display:grid;gap:16px}
+.inc h3{margin:0 0 8px}
+.bar2{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:8px 16px;margin-bottom:10px}
+.bar2 .btnrow{align-items:flex-end}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-bottom:12px}
+.tiles div{background:var(--sunk);border:1px solid var(--line);padding:10px 12px}
+.tiles b{display:block;font-family:'Alegreya SC',Georgia,serif;font-size:1.6rem;line-height:1.1}
+.tiles span{color:var(--muted);font-size:.88rem}
+table.pt{width:100%;border-collapse:collapse;font-size:.95rem}
+table.pt th{text-align:left;font-weight:700;color:var(--muted);font-size:.82rem;border-bottom:2px solid var(--ink);padding:4px 6px}
+table.pt td{border-bottom:1px solid var(--line);padding:5px 6px;vertical-align:middle}
+table.pt td small{display:block;color:var(--muted);font-size:.8rem}
+table.pt td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+table.pt input[type=number]{width:64px;min-height:36px;padding:4px 6px}
+table.pt input[type=checkbox]{width:20px;height:20px;accent-color:var(--blood)}
+table.pt tr.off td{opacity:.5}
+.enc-grid,.cr-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+@media(min-width:900px){.enc-grid{grid-template-columns:minmax(0,7fr) minmax(0,5fr)}.cr-grid{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}}
+.pick{display:flex;flex-direction:column;gap:6px;margin:8px 0 12px}
+.qty{display:inline-flex;align-items:center;gap:6px}
+.qty b{min-width:1.5em;text-align:center}
+.mini{min-width:36px;min-height:36px;border:1px solid var(--line);background:var(--surface);cursor:pointer;font-weight:700}
+.mini:hover{border-color:var(--ink)}
+.lnk{background:none;border:0;padding:0;color:var(--accent);font-weight:700;cursor:pointer;text-align:left;text-decoration:underline;text-underline-offset:2px}
+.res{background:var(--sunk);border:1px solid var(--line);padding:14px;align-self:start}
+.res h4{margin:16px 0 6px}
+.res-top{display:flex;flex-wrap:wrap;gap:10px 24px;margin-bottom:12px}
+.res-top span{display:block;color:var(--muted);font-size:.85rem}
+.res-top b{font-family:'Alegreya SC',Georgia,serif;font-size:1.6rem;line-height:1.1}
+.res-top b.dl{color:var(--blood)}
+.mt{padding:4px 0 44px}
+.mt-bar{position:relative;height:16px;background:var(--surface);border:1px solid var(--line)}
+.mt-fill{position:absolute;left:0;top:0;bottom:0;width:var(--w);background:var(--heal)}
+.mt-fill.d-moderata,.mt-fill.d-media{background:var(--gold)}
+.mt-fill.d-alta,.mt-fill.d-difficile{background:var(--blood)}
+.mt-fill.d-oltre-il-limite,.mt-fill.d-letale{background:var(--ink)}
+.mt-tick{position:absolute;top:-4px;bottom:-4px;left:var(--w);border-left:2px solid var(--ink)}
+.mt-tick em{position:absolute;top:22px;left:0;transform:translateX(-50%);font-style:normal;font-size:.75rem;color:var(--muted);text-align:center;white-space:nowrap;line-height:1.2}
+.est{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.est div{background:var(--surface);border:1px solid var(--line);padding:10px}
+.est b{display:block;font-family:'Alegreya SC',Georgia,serif;font-size:1.4rem}
+.est span{font-size:.9rem}
+.est small{color:var(--muted)}
+.verdict{font-weight:700;margin:10px 0 4px}
+@media(max-width:600px){.est{grid-template-columns:minmax(0,1fr)}}
+
+/* ---------- i miei mostri ---------- */
+.pm{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+@media(min-width:1000px){.pm{grid-template-columns:minmax(0,6fr) minmax(0,5fr);align-items:start}}
+.pm h3{margin:0}
+.pm-row{grid-template-columns:minmax(0,1fr);cursor:default}
+.pm-row .btnrow{gap:6px}
+p.ok{color:var(--heal);font-weight:700;margin:4px 0}
+.warn-l{margin:4px 0;padding-left:20px;color:var(--muted);font-size:.92rem}
+pre.fmt{background:var(--sunk);border:1px solid var(--line);padding:10px;font-size:13px;line-height:1.5;white-space:pre;overflow-x:auto}

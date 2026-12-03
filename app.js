@@ -22,7 +22,7 @@ const STORE = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
 };
-const SET = Object.assign({ uff: true, ua: false, extra: false }, STORE.get('compendio-fonti', {}));
+const SET = Object.assign({ uff: true, ua: false, extra: false, pers: true }, STORE.get('compendio-fonti', {}));
 const okGroup = g => !!SET[g || 'uff'];
 
 function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('show'), 2800); }
@@ -52,14 +52,14 @@ const dmgIt = s => String(s || '').replace(/\b(acid|bludgeoning|cold|fire|force|
   .replace(/from nonmagical attacks/gi, 'da attacchi non magici').replace(/that aren't silvered/gi, 'non argentati').replace(/that aren't adamantine/gi, 'non adamantini').replace(/\band\b/g, 'e');
 const ENV = { arctic: 'Artico', coastal: 'Costa', desert: 'Deserto', forest: 'Foresta', grassland: 'Prateria', hill: 'Colline', mountain: 'Montagna', swamp: 'Palude', underdark: 'Sottosuolo', underwater: 'Sott\'acqua', urban: 'Città', any: 'Ovunque' };
 const ABIL = ['FOR', 'DES', 'COS', 'INT', 'SAG', 'CAR'];
-const ABIL_EN = { str: 'FOR', dex: 'DES', con: 'COS', int: 'INT', wis: 'SAG', cha: 'CAR' };
+const ABIL_EN = { str: 'FOR', dex: 'DES', con: 'COS', int: 'INT', wis: 'SAG', cha: 'CAR', for: 'FOR', des: 'DES', cos: 'COS', sag: 'SAG', car: 'CAR' };
 const statOf = s => ABIL_EN[norm(s).slice(0, 3)] || '';
 const CLS = { Artificer: 'Artefice', Barbarian: 'Barbaro', Bard: 'Bardo', Cleric: 'Chierico', Druid: 'Druido', Fighter: 'Guerriero', Monk: 'Monaco', Paladin: 'Paladino', Ranger: 'Ranger', Rogue: 'Ladro', Sorcerer: 'Stregone', Warlock: 'Warlock', Wizard: 'Mago', 'Blood Hunter': 'Cacciatore di sangue', 'Mystic (UA)': 'Mistico (UA)' };
 const clsIt = n => CLS[n] || CLS[String(n).split(' (')[0]] && (CLS[String(n).split(' (')[0]] + ' ' + String(n).slice(String(n).indexOf(' ('))) || n;
 const RACE = { 'Human': 'Umano', 'Human (Variant)': 'Umano (variante)', 'Elf (High)': 'Elfo alto', 'High Elf': 'Elfo alto', 'Elf (Wood)': 'Elfo dei boschi', 'Elf (Drow)': 'Drow', 'Dwarf (Hill)': 'Nano delle colline', 'Hill Dwarf': 'Nano delle colline', 'Dwarf (Mountain)': 'Nano delle montagne', 'Halfling (Lightfoot)': 'Halfling piedelesto', 'Lightfoot Halfling': 'Halfling piedelesto', 'Halfling (Stout)': 'Halfling tozzo', 'Gnome (Forest)': 'Gnomo delle foreste', 'Gnome (Rock)': 'Gnomo delle rocce', 'Rock Gnome': 'Gnomo delle rocce', 'Half-Elf': 'Mezzelfo', 'Half-Orc': 'Mezzorco', 'Dragonborn': 'Dragonide', 'Tiefling': 'Tiefling', 'Goliath': 'Goliath', 'Orc': 'Orco', 'Goblin': 'Goblin', 'Hobgoblin': 'Hobgoblin', 'Bugbear': 'Bugbear', 'Kobold': 'Coboldo', 'Tabaxi': 'Tabaxi', 'Firbolg': 'Firbolg', 'Kenku': 'Kenku', 'Lizardfolk': 'Uomo lucertola', 'Tortle': 'Tortle', 'Triton': 'Tritone', 'Genasi (Air)': 'Genasi dell\'aria', 'Genasi (Earth)': 'Genasi della terra', 'Genasi (Fire)': 'Genasi del fuoco', 'Genasi (Water)': 'Genasi dell\'acqua', 'Changeling': 'Mutaforma', 'Warforged': 'Forgiato', 'Centaur': 'Centauro', 'Minotaur': 'Minotauro', 'Satyr': 'Satiro', 'Yuan-ti Pureblood': 'Yuan-ti purosangue', 'Gith (Githyanki)': 'Githyanki', 'Gith (Githzerai)': 'Githzerai', 'Aasimar (Protector)': 'Aasimar protettore', 'Aasimar (Scourge)': 'Aasimar flagello', 'Aasimar (Fallen)': 'Aasimar caduto', 'Shifter (Beasthide)': 'Cangiante (pelle di bestia)', 'Shifter (Longtooth)': 'Cangiante (zanne lunghe)', 'Shifter (Swiftstride)': 'Cangiante (passo rapido)', 'Shifter (Wildhunt)': 'Cangiante (caccia selvaggia)', 'Aarakocra': 'Aarakocra', 'Locathah': 'Locathah', 'Grung': 'Grung', 'Kalashtar': 'Kalashtar', 'Loxodon': 'Loxodon', 'Vedalken': 'Vedalken', 'Leonin': 'Leonin', 'Custom Lineage': 'Lignaggio personalizzato' };
 const raceIt = n => RACE[n] || n;
 const SKILL = { 'acrobatics': ['Acrobazia', 'DES'], 'animal handling': ['Addestrare animali', 'SAG'], 'arcana': ['Arcano', 'INT'], 'athletics': ['Atletica', 'FOR'], 'deception': ['Inganno', 'CAR'], 'history': ['Storia', 'INT'], 'insight': ['Intuizione', 'SAG'], 'intimidation': ['Intimidire', 'CAR'], 'investigation': ['Indagare', 'INT'], 'medicine': ['Medicina', 'SAG'], 'nature': ['Natura', 'INT'], 'perception': ['Percezione', 'SAG'], 'performance': ['Intrattenere', 'CAR'], 'persuasion': ['Persuasione', 'CAR'], 'religion': ['Religione', 'INT'], 'sleight of hand': ['Rapidità di mano', 'DES'], 'stealth': ['Furtività', 'DES'], 'survival': ['Sopravvivenza', 'SAG'] };
-const ALIGN_IT = s => String(s || '').replace(/lawful/i, 'legale').replace(/chaotic/i, 'caotico').replace(/neutral/gi, 'neutrale').replace(/good/i, 'buono').replace(/evil/i, 'malvagio').replace(/unaligned/i, 'senza allineamento').replace(/any alignment/i, 'qualsiasi allineamento').replace(/any/i, 'qualsiasi');
+const ALIGN_IT = s => String(s || '').replace(/\blawful\b/i, 'legale').replace(/\bchaotic\b/i, 'caotico').replace(/\bneutral\b/gi, 'neutrale').replace(/\bgood\b/i, 'buono').replace(/\bevil\b/i, 'malvagio').replace(/\bunaligned\b/i, 'senza allineamento').replace(/\bany alignment\b/i, 'qualsiasi allineamento').replace(/\bany\b/i, 'qualsiasi');
 
 const CR_LIST = ['0', '1/8', '1/4', '1/2', ...Array.from({ length: 30 }, (_, i) => String(i + 1))];
 const crNum = s => { s = String(s || '').trim(); if (!s) return -1; if (s.includes('/')) { const [a, b] = s.split('/'); return +a / +b; } return +s; };
@@ -68,6 +68,16 @@ const profByCR = c => { const n = crNum(c); return n < 5 ? 2 : n < 9 ? 3 : n < 1
 const mtypeBase = t => norm(t).split(/[\s,(]/)[0];
 const lvlLabel = l => l === 0 ? 'Trucchetto' : `${l}° livello`;
 const rarCls = r => r ? 'rar-' + r.replace(' ', '-') : '';
+
+/* ================= mostri personalizzati ================= */
+const PERS_KEY = 'compendio-mostri-personali-v1';
+const customMonsters = () => (STORE.get(PERS_KEY, []) || []).map(m => Object.assign({}, m, { g: 'pers', cu: 1 }));
+function syncCustom() {
+  const arr = DATA.monsters; if (!arr) return;
+  for (let i = arr.length - 1; i >= 0; i--) if (arr[i].cu) arr.splice(i, 1);
+  const base = arr.length; customMonsters().forEach((m, k) => { m._i = base + k; arr.push(m); });
+  if (VIEWS.mostri && VIEWS.mostri.refresh) VIEWS.mostri.refresh();
+}
 
 /* ================= caricamento dati ================= */
 const DATA = {};
@@ -87,6 +97,7 @@ function load(name, onProgress) {
       text = new TextDecoder().decode(all);
     } else text = await res.text();
     const arr = JSON.parse(text);
+    if (name === 'monsters') arr.push(...customMonsters());
     arr.forEach((x, i) => { x._i = i; });
     DATA[name] = arr; return arr;
   })();
@@ -191,8 +202,9 @@ function monsterToChar(m, name) {
   const notes = [];
   for (const a of (m.act || [])) {
     const text = a[1] || '';
-    if (/^multiattack/i.test(a[0])) { notes.push('Multiattacco: ' + text.replace(/\s+/g, ' ').slice(0, 160)); continue; }
-    const types = [...text.matchAll(/\)\s*(acid|bludgeoning|cold|fire|force|lightning|necrotic|piercing|poison|psychic|radiant|slashing|thunder)\s+damage/gi)].map(x => DMG[x[1].toLowerCase()]);
+    if (/^multiatta/i.test(a[0])) { notes.push('Multiattacco: ' + text.replace(/\s+/g, ' ').slice(0, 160)); continue; }
+    let types = [...text.matchAll(/\)\s*(acid|bludgeoning|cold|fire|force|lightning|necrotic|piercing|poison|psychic|radiant|slashing|thunder)\s+damage/gi)].map(x => DMG[x[1].toLowerCase()]);
+    if (!types.length) types = [...text.matchAll(/danni ([a-zàèéìòù]+)/gi)].map(x => x[1].toLowerCase());
     let used = false;
     for (const at of (a[2] || [])) {
       const p = at.split('|'); const bonus = (p[1] || '').trim(), dmg = (p[2] || '').replace(/\s+/g, '');
@@ -202,7 +214,7 @@ function monsterToChar(m, name) {
         used = true;
       } else {
         const last = c.weapons[c.weapons.length - 1];
-        if (last && used) last.dmg += '+' + dmg; else { const dc = text.match(/DC (\d+) (\w+) saving throw/i); notes.push(`${a[0]}: ${dc ? `TS ${statOf(dc[2])} CD ${dc[1]}, ` : ''}${dmg}${types[0] ? ' ' + types[0] : ''}`); }
+        if (last && used) last.dmg += '+' + dmg; else { const en = text.match(/DC (\d+) (\w+) saving throw/i), it = text.match(/TS (\w+) CD (\d+)/i); const dc = en ? [null, en[1], en[2]] : it ? [null, it[2], it[1]] : null; notes.push(`${a[0]}: ${dc && dc[1] ? `TS ${statOf(dc[2])} CD ${dc[1]}, ` : ''}${dmg}${types[0] ? ' ' + types[0] : ''}`); }
       }
     }
   }
@@ -219,7 +231,8 @@ function srcBoxes() {
   return `<div class="srcs" role="group" aria-label="Fonti">
     <label class="chk"><input type="checkbox" data-src="uff" ${SET.uff ? 'checked' : ''}> Manuali ufficiali</label>
     <label class="chk"><input type="checkbox" data-src="ua" ${SET.ua ? 'checked' : ''}> Unearthed Arcana</label>
-    <label class="chk"><input type="checkbox" data-src="extra" ${SET.extra ? 'checked' : ''}> Terze parti e homebrew</label></div>`;
+    <label class="chk"><input type="checkbox" data-src="extra" ${SET.extra ? 'checked' : ''}> Terze parti e homebrew</label>
+    <label class="chk"><input type="checkbox" data-src="pers" ${SET.pers ? 'checked' : ''}> I miei mostri</label></div>`;
 }
 function bindSrc(root, onChange) {
   root.addEventListener('change', e => {
@@ -325,7 +338,7 @@ function monsterHTML(m) {
   <hr class="rule"><dl class="kv">${kv.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl><hr class="rule">
   <div class="abil">${ABIL.map((a, i) => `<div><b>${a}</b><span>${m.ab[i]} (${sgn(mod(m.ab[i]))})</span></div>`).join('')}</div><hr class="rule">
   <dl class="kv">${kv2.filter(x => x[1]).map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
-  ${blocks(m.tr, 'Tratti')}${blocks(m.act, 'Azioni')}${blocks(m.re, 'Reazioni')}${blocks(m.le, 'Azioni leggendarie')}
+  ${blocks(m.tr, 'Tratti')}${blocks(m.act, 'Azioni')}${blocks(m.ba, 'Azioni bonus')}${blocks(m.re, 'Reazioni')}${blocks(m.le, 'Azioni leggendarie')}
   ${m.spl ? `<h3>Incantesimi</h3><p>${esc(m.spl)}</p>${m.sl ? `<p class="hint">Slot: ${esc(m.sl)}</p>` : ''}` : ''}
   ${m.d ? `<h3>Descrizione</h3>${fmt(m.d)}` : ''}
   <p class="d-src">Fonte: ${esc(m.s)}</p>`;
@@ -825,8 +838,10 @@ const downloads = () => dlP || (dlP = (window.claude && typeof window.claude.use
 VIEWS.dungeon = { mount: el => DUNGEON.mount(el, { toast, openDlg, esc, STORE, downloads }), refresh: () => DUNGEON.refresh() };
 
 /* ================= scheda del personaggio ================= */
-const COMP = { STORE, toast, openDlg, esc, copyText, loadMany, DATA, SKILL, okGroup, raceIt, clsIt, subGroup, SKIP_CF, statOf, DMG_CODE, spellToForgia, spellHTML, bindSpell, fmt, blankChar, addToForgia, downloads };
+const COMP = { PERS_KEY, syncCustom, CR_LIST, SIZE, MTYPE, ABIL, DMG, crNum, XP, monsterHTML, monsterToChar, rollInit, addToOrdine, STORE, toast, openDlg, esc, copyText, loadMany, DATA, SKILL, okGroup, raceIt, clsIt, subGroup, SKIP_CF, statOf, DMG_CODE, spellToForgia, spellHTML, bindSpell, fmt, blankChar, addToForgia, downloads };
 VIEWS.scheda = { mount: el => SCHEDA.mount(el, COMP), refresh: () => SCHEDA.refresh() };
+VIEWS.incontri = { mount: el => INCONTRI.mount(el, COMP), refresh: () => INCONTRI.refresh() };
+VIEWS.personali = { mount: el => PERSONALI.mount(el, COMP), refresh: () => PERSONALI.refresh() };
 
 /* ================= strumenti incorporati ================= */
 const TOOLS = {
@@ -852,7 +867,7 @@ for (const k of Object.keys(TOOLS)) {
 /* ================= navigazione ================= */
 const main = $('#main');
 const sections = {};
-const ORDER = ['mostri', 'incantesimi', 'oggetti', 'classi', 'razze', 'talenti', 'png', 'estrattore', 'nomi', 'dungeon', 'scheda', 'forgia', 'ordine'];
+const ORDER = ['mostri', 'personali', 'incantesimi', 'oggetti', 'classi', 'razze', 'talenti', 'png', 'estrattore', 'nomi', 'dungeon', 'scheda', 'incontri', 'forgia', 'ordine'];
 let curView = null;
 function route() {
   let h = location.hash.slice(1); if (!ORDER.includes(h)) h = STORE.get('compendio-vista', 'mostri'); if (!ORDER.includes(h)) h = 'mostri';
