@@ -12,7 +12,7 @@ var DUNGEON = (function () {
     ['gommarett', 'Cancella area', 'Trascina un rettangolo da svuotare'],
     ['ricolora', 'Ricolora', 'Tocca una stanza o un corridoio per dargli il colore scelto'],
     ['contagocce', 'Contagocce', 'Tocca una casella per prenderne il colore'],
-    ['sposta', 'Sposta vista', 'Trascina per scorrere la mappa (utile su telefono)']
+    ['sposta', 'Sposta vista', 'Trascina per scorrere la mappa. Con due dita ingrandisci o rimpicciolisci in qualsiasi strumento']
   ];
   let H, root, cv, ctx, wrap;
   let maps, cur, tool = 'stanza', color = '#C9B48A', recent = [], size = 1, zoom = 24, numbers = true, gridOn = true;
@@ -213,7 +213,7 @@ var DUNGEON = (function () {
     if (tool === 'contagocce') { const v = get(p[0], p[1]); if (v) setColor(v.slice(1)); else H.toast('Casella vuota: nessun colore da prendere.'); return; }
     if (tool === 'ricolora') { const v = get(p[0], p[1]); if (!v) { H.toast('Tocca una stanza o un corridoio.'); return; } if (v.slice(1).toLowerCase() === color.toLowerCase()) return; snapshot(); flood(p[0], p[1], color); useColor(); commit(); return; }
     drag = { start: p, last: p };
-    if (tool === 'pennello' || tool === 'gomma') { snapshot(); brush(p[0], p[1], tool === 'gomma' ? '' : 's' + color); draw(); }
+    if (tool === 'pennello' || tool === 'gomma') { snapshot(); drag.snap = true; brush(p[0], p[1], tool === 'gomma' ? '' : 's' + color); draw(); }
     else onMove(e);
   }
   function onMove(e) {
@@ -242,6 +242,16 @@ var DUNGEON = (function () {
     drag = null; commit();
   }
   function commit() { draw(); saveAll(); pagesHint(); }
+  // zoom mantenendo fermo il punto indicato (dita, puntatore o centro della vista)
+  function zoomAt(z, cx, cy) {
+    const nz = clamp(Math.round(z), 4, 60); if (!wrap) { zoom = nz; return; }
+    const r = wrap.getBoundingClientRect(); const ox = cx - r.left, oy = cy - r.top;
+    const gx = (wrap.scrollLeft + ox) / zoom, gy = (wrap.scrollTop + oy) / zoom;
+    zoom = nz; draw();
+    wrap.scrollLeft = gx * zoom - ox; wrap.scrollTop = gy * zoom - oy;
+    const sl = root.querySelector('#dg-zoom'); if (sl) sl.value = zoom;
+    const p = root.querySelector('#dg-zpct'); if (p) p.textContent = Math.round(zoom / 24 * 100) + '%';
+  }
 
   /* ---------- colori ---------- */
   function setColor(c) { color = c; const i = root.querySelector('#dg-color'); if (i) i.value = c; renderRecent(); }
@@ -307,7 +317,7 @@ var DUNGEON = (function () {
           <label class="f dg-col">Colore<input type="color" id="dg-color" value="${color}"></label>
           <div class="dg-recent" id="dg-recent" aria-label="Colori usati di recente"></div>
           <label class="f">Spessore<select id="dg-size"><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></label>
-          <label class="f">Zoom<input type="range" id="dg-zoom" min="6" max="44" value="${zoom}"></label>
+          <div class="zoomb" role="group" aria-label="Zoom"><button class="mini" data-z="-" aria-label="Rimpicciolisci">−</button><input type="range" id="dg-zoom" min="4" max="60" value="${zoom}" aria-label="Zoom"><button class="mini" data-z="+" aria-label="Ingrandisci">+</button><span id="dg-zpct" class="hint"></span><button class="btn small" data-z="fit">Adatta</button></div>
           <label class="chk"><input type="checkbox" id="dg-grid" checked> Griglia</label>
           <label class="chk"><input type="checkbox" id="dg-num" checked> Numeri</label>
           <span class="btnrow"><button class="btn small" data-a="undo">Annulla</button><button class="btn small" data-a="redo">Ripeti</button><button class="btn small" data-a="clear">Svuota</button></span>
@@ -318,17 +328,36 @@ var DUNGEON = (function () {
     </div>`;
     cv = el.querySelector('#dg-cv'); ctx = cv.getContext('2d'); wrap = el.querySelector('#dg-wrap');
     const tip = () => { el.querySelector('#dg-tip').textContent = TOOLS.find(t => t[0] === tool)[2] + '.'; wrap.classList.toggle('pan', tool === 'sposta'); };
-    tip(); mapList(); renderRecent(); updUndo(); draw(); pagesHint(); dimHint();
+    tip(); mapList(); renderRecent(); updUndo(); draw(); pagesHint(); dimHint(); zoomAt(zoom, 0, 0);
 
-    cv.addEventListener('pointerdown', onDown);
-    cv.addEventListener('pointermove', onMove);
-    cv.addEventListener('pointerup', onUp);
-    cv.addEventListener('pointercancel', () => { drag = null; draw(); });
+    // due dita: zoom; un dito: disegno
+    const pts = new Map(); let pinch = null, ignore = false;
+    const dist = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y) || 1; };
+    const mid = () => { const [a, b] = [...pts.values()]; return [(a.x + b.x) / 2, (a.y + b.y) / 2]; };
+    cv.addEventListener('pointerdown', e => {
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pts.size === 2 && tool !== 'sposta') {
+        e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (er) {}
+        if (drag && drag.snap) { cur.cells = undo.pop(); updUndo(); }
+        drag = null; draw(); pinch = { d0: dist(), z0: zoom }; ignore = true; return;
+      }
+      if (pts.size > 2 || ignore) return;
+      onDown(e);
+    });
+    cv.addEventListener('pointermove', e => {
+      if (pts.has(e.pointerId)) pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pinch && pts.size >= 2) { const [mx, my] = mid(); zoomAt(pinch.z0 * dist() / pinch.d0, mx, my); return; }
+      if (!ignore) onMove(e);
+    });
+    const end = e => { pts.delete(e.pointerId); if (pinch && pts.size < 2) pinch = null; if (!pts.size) { if (!ignore) onUp(); ignore = false; } };
+    cv.addEventListener('pointerup', end);
+    cv.addEventListener('pointercancel', e => { pts.delete(e.pointerId); pinch = null; if (!pts.size) ignore = false; drag = null; draw(); });
+    wrap.addEventListener('wheel', e => { if (!(e.ctrlKey || e.metaKey)) return; e.preventDefault(); zoomAt(zoom * (e.deltaY < 0 ? 1.15 : 1 / 1.15), e.clientX, e.clientY); }, { passive: false });
 
     el.addEventListener('input', e => {
       const t = e.target;
       if (t.id === 'dg-color') { color = t.value; renderRecent(); }
-      else if (t.id === 'dg-zoom') { zoom = +t.value; draw(); }
+      else if (t.id === 'dg-zoom') { const r = wrap.getBoundingClientRect(); zoomAt(+t.value, r.left + wrap.clientWidth / 2, r.top + wrap.clientHeight / 2); }
       else if (t.id === 'dg-w' || t.id === 'dg-h') { root.querySelector('#dg-fmt').value = ''; dimHint(); }
       else if (t.id === 'dg-name') { cur.name = t.value.trim() || 'Senza nome'; const o = el.querySelector(`#dg-maps option[value="${cur.id}"]`); if (o) o.textContent = `${cur.name} (${cur.w}×${cur.h})`; saveAll(); }
     });
@@ -347,6 +376,12 @@ var DUNGEON = (function () {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.t) { tool = b.dataset.t; el.querySelectorAll('[data-t]').forEach(x => x.setAttribute('aria-pressed', x.dataset.t === tool)); tip(); return; }
       if (b.dataset.sw) { setColor(b.dataset.sw); return; }
+      if (b.dataset.z) {
+        const r = wrap.getBoundingClientRect(), cx = r.left + wrap.clientWidth / 2, cy = r.top + wrap.clientHeight / 2;
+        if (b.dataset.z === 'fit') { zoomAt(Math.floor(Math.min((wrap.clientWidth - 4) / cur.w, (wrap.clientHeight - 4) / cur.h)), cx, cy); wrap.scrollLeft = 0; wrap.scrollTop = 0; }
+        else zoomAt(zoom * (b.dataset.z === '+' ? 1.25 : 0.8), cx, cy);
+        return;
+      }
       const a = b.dataset.a; if (!a) return;
       const dims = () => [clamp(+el.querySelector('#dg-w').value || 40, 10, 200), clamp(+el.querySelector('#dg-h').value || 28, 10, 200)];
       if (a === 'undo' && undo.length) { redo.push(cur.cells); cur.cells = undo.pop(); updUndo(); commit(); }
