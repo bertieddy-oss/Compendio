@@ -1,0 +1,50 @@
+name: App per PC (Windows)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore: ['immagini/**', '**.md']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: app-pc
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Copia i file dell'app
+        shell: bash
+        run: |
+          mkdir -p electron/app
+          cp *.html *.js *.css *.json *.woff2 *.png *.mjs *.wasm *.webmanifest electron/app/
+          cp -r immagini electron/app/
+      - name: Costruisci il programma per Windows
+        working-directory: electron
+        run: |
+          npm install --no-audit --no-fund
+          npx electron-builder --win --publish never
+      - name: Pubblica nella pagina dei download
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: app-pc
+          name: Compendio della Forgia per PC (Windows)
+          make_latest: true
+          body: |
+            Scarica uno dei due file:
+            - **Compendio-della-Forgia-Installazione.exe**: installa il programma con l'icona sul desktop.
+            - **Compendio-della-Forgia-Portatile.exe**: si avvia senza installare niente, anche da chiavetta USB.
+
+            Al primo avvio Windows può mostrare «Windows ha protetto il PC»: tocca «Ulteriori informazioni» e poi «Esegui comunque».
+            Questa pagina si aggiorna da sola a ogni nuova versione dell'app.
+          files: |
+            electron/dist/Compendio-della-Forgia-Installazione.exe
+            electron/dist/Compendio-della-Forgia-Portatile.exe

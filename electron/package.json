@@ -1,0 +1,20 @@
+{
+  "name": "compendio-della-forgia",
+  "productName": "Compendio della Forgia",
+  "version": "1.0.0",
+  "description": "Compendio di D&D 5e con generatori e strumenti per il master",
+  "author": "bertieddy-oss",
+  "main": "main.js",
+  "private": true,
+  "scripts": { "dist": "electron-builder --win --publish never" },
+  "devDependencies": { "electron": "33.4.11", "electron-builder": "25.1.8" },
+  "build": {
+    "appId": "io.github.bertieddy-oss.compendio",
+    "productName": "Compendio della Forgia",
+    "files": ["main.js", "app/**/*"],
+    "directories": { "output": "dist" },
+    "win": { "target": ["nsis", "portable"], "icon": "app/icon-512.png" },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "createDesktopShortcut": true, "artifactName": "Compendio-della-Forgia-Installazione.exe" },
+    "portable": { "artifactName": "Compendio-della-Forgia-Portatile.exe" }
+  }
+}
