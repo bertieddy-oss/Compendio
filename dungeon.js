@@ -15,7 +15,7 @@ var DUNGEON = (function () {
     ['sposta', 'Sposta vista', 'Trascina per scorrere la mappa. Con due dita ingrandisci o rimpicciolisci in qualsiasi strumento']
   ];
   let H, root, cv, ctx, wrap;
-  let maps, cur, tool = 'stanza', color = '#C9B48A', recent = [], size = 1, zoom = 24, numbers = true, gridOn = true;
+  let kind = 's', maps, cur, tool = 'stanza', color = '#C9B48A', recent = [], size = 1, zoom = 24, numbers = true, gridOn = true;
   let undo = [], redo = [], drag = null;
 
   /* ---------- utilità ---------- */
@@ -104,12 +104,13 @@ var DUNGEON = (function () {
     const seen = new Uint8Array(m.w * m.h), out = [];
     for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) {
       const i = y * m.w + x; if (seen[i] || !m.cells[i] || m.cells[i][0] !== 's') continue;
+      const v0 = m.cells[i], same = v => v && (m.iw ? v === v0 : v[0] === 's');
       const cells = [], st = [[x, y]]; seen[i] = 1;
       while (st.length) {
         const [cx, cy] = st.pop(); cells.push([cx, cy]);
         for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
           const nx = cx + dx, ny = cy + dy, j = ny * m.w + nx;
-          if (nx < 0 || ny < 0 || nx >= m.w || ny >= m.h || seen[j] || !m.cells[j] || m.cells[j][0] !== 's') continue;
+          if (nx < 0 || ny < 0 || nx >= m.w || ny >= m.h || seen[j] || !same(m.cells[j])) continue;
           seen[j] = 1; st.push([nx, ny]);
         }
       }
@@ -140,6 +141,16 @@ var DUNGEON = (function () {
         if (!m.cells[y * m.w + x]) continue;
         if (x + 1 < m.w && m.cells[y * m.w + x + 1]) { c.moveTo((x + 1) * px, y * px); c.lineTo((x + 1) * px, (y + 1) * px); }
         if (y + 1 < m.h && m.cells[(y + 1) * m.w + x]) { c.moveTo(x * px, (y + 1) * px); c.lineTo((x + 1) * px, (y + 1) * px); }
+      }
+      c.stroke();
+    }
+    if (m.iw) {
+      c.lineWidth = Math.max(1, px / 12); c.strokeStyle = INK; c.lineCap = 'butt'; c.beginPath();
+      for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) {
+        const v = m.cells[y * m.w + x]; if (!v) continue;
+        const r = x + 1 < m.w ? m.cells[y * m.w + x + 1] : '', d = y + 1 < m.h ? m.cells[(y + 1) * m.w + x] : '';
+        if (r && r !== v) { c.moveTo((x + 1) * px, y * px); c.lineTo((x + 1) * px, (y + 1) * px); }
+        if (d && d !== v) { c.moveTo(x * px, (y + 1) * px); c.lineTo((x + 1) * px, (y + 1) * px); }
       }
       c.stroke();
     }
@@ -213,7 +224,7 @@ var DUNGEON = (function () {
     if (tool === 'contagocce') { const v = get(p[0], p[1]); if (v) setColor(v.slice(1)); else H.toast('Casella vuota: nessun colore da prendere.'); return; }
     if (tool === 'ricolora') { const v = get(p[0], p[1]); if (!v) { H.toast('Tocca una stanza o un corridoio.'); return; } if (v.slice(1).toLowerCase() === color.toLowerCase()) return; snapshot(); flood(p[0], p[1], color); useColor(); commit(); return; }
     drag = { start: p, last: p };
-    if (tool === 'pennello' || tool === 'gomma') { snapshot(); drag.snap = true; brush(p[0], p[1], tool === 'gomma' ? '' : 's' + color); draw(); }
+    if (tool === 'pennello' || tool === 'gomma') { snapshot(); drag.snap = true; brush(p[0], p[1], tool === 'gomma' ? '' : kind + color); draw(); }
     else onMove(e);
   }
   function onMove(e) {
@@ -222,7 +233,7 @@ var DUNGEON = (function () {
     if (tool === 'pennello' || tool === 'gomma') {
       // riempi i salti quando il dito si muove veloce
       const [x0, y0] = drag.last, n = Math.max(Math.abs(p[0] - x0), Math.abs(p[1] - y0));
-      for (let i = 1; i <= n; i++) brush(Math.round(x0 + (p[0] - x0) * i / n), Math.round(y0 + (p[1] - y0) * i / n), tool === 'gomma' ? '' : 's' + color);
+      for (let i = 1; i <= n; i++) brush(Math.round(x0 + (p[0] - x0) * i / n), Math.round(y0 + (p[1] - y0) * i / n), tool === 'gomma' ? '' : kind + color);
       drag.last = p; draw(); return;
     }
     if (tool === 'stanza' || tool === 'gommarett') { drag.rect = rectOf(drag.start, p); drag.preview = rectCells(drag.rect); drag.erase = tool === 'gommarett'; }
@@ -234,7 +245,7 @@ var DUNGEON = (function () {
     if (tool === 'pennello' || tool === 'gomma') { if (tool === 'pennello') useColor(); drag = null; commit(); return; }
     if (drag.preview && drag.preview.length) {
       snapshot();
-      if (tool === 'stanza') drag.preview.forEach(([x, y]) => put(x, y, 's' + color));
+      if (tool === 'stanza') drag.preview.forEach(([x, y]) => put(x, y, kind + color));
       if (tool === 'gommarett') drag.preview.forEach(([x, y]) => put(x, y, ''));
       if (tool === 'corridoio') drag.preview.forEach(([x, y]) => { const v = get(x, y); if (!v || v[0] === 'c') put(x, y, 'c' + color); });
       if (tool !== 'gommarett') useColor();
@@ -267,6 +278,10 @@ var DUNGEON = (function () {
     const sel = root.querySelector('#dg-maps');
     sel.innerHTML = maps.map(m => `<option value="${m.id}" ${m.id === cur.id ? 'selected' : ''}>${H.esc(m.name)} (${m.w}×${m.h})</option>`).join('');
     root.querySelector('#dg-name').value = cur.name;
+    const iwd = root.querySelector('#dg-w'), ihd = root.querySelector('#dg-h'); if (iwd && ihd) { iwd.value = cur.w; ihd.value = cur.h; if (typeof dimHint === 'function') dimHint(); }
+    const sc = root.querySelector('#dg-sc'); if (sc) sc.value = String(cur.sc || 1.5);
+    const iw = root.querySelector('#dg-iw'); if (iw) iw.checked = !!cur.iw;
+    const nt = root.querySelector('#dg-notes'); if (nt) nt.value = cur.notes || '';
   }
   function switchTo(m) { cur = m; undo = []; redo = []; updUndo(); mapList(); draw(); saveAll(); pagesHint(); }
 
@@ -280,10 +295,14 @@ var DUNGEON = (function () {
           <label class="f">Dungeon salvati<select id="dg-maps"></select></label>
           <label class="f">Nome<input type="text" id="dg-name" maxlength="80"></label>
           <div class="btnrow"><button class="btn small" data-a="new">Nuova vuota</button><button class="btn small" data-a="dup">Duplica</button><button class="btn small" data-a="del">Elimina</button></div>
+          <div class="btnrow"><label class="f">Mappe pronte<select id="dg-ready"><option value="citta-fortificata.json">Città fortificata · Pietralta</option></select></label><button class="btn small" data-a="ready">Apri</button></div>
+          <label class="f">Legenda e note<textarea id="dg-notes" rows="5" placeholder="1. Locanda del Cinghiale…  Si stampa nell'ultima pagina del PDF."></textarea></label>
           <details class="more" open><summary><span>Dimensioni della mappa</span></summary>
             <div class="two"><label class="f">Formato in fogli A4<select id="dg-fmt"><option value="">Personalizzato</option><option value="1">1 foglio</option><option value="2">2 × 2 fogli</option><option value="3">3 × 3 fogli</option><option value="4">4 × 4 fogli</option></select></label>
             <label class="f">Fogli<select id="dg-ori"><option value="land">Orizzontali</option><option value="port">Verticali</option></select></label></div>
             <div class="two"><label class="f">Larghezza<input type="number" id="dg-w" min="10" max="200" value="${cur.w}"></label><label class="f">Altezza<input type="number" id="dg-h" min="10" max="200" value="${cur.h}"></label></div>
+            <div class="two"><label class="f">Scala: 1 casella =<select id="dg-sc"><option value="1.5">1,5 m</option><option value="3">3 m</option><option value="5">5 m</option><option value="10">10 m</option></select></label>
+            <label class="chk"><input type="checkbox" id="dg-iw"> Muri tra aree diverse</label></div>
             <p class="hint" id="dg-dimhint" aria-live="polite"></p>
             <button class="btn small" data-a="resize">Ridimensiona la mappa aperta</button>
             <p class="hint">Valgono per «Nuova vuota», per la base casuale e per «Ridimensiona», fino a 200 × 200 caselle. Una casella equivale a 1,5 m. Il conto dei fogli usa la «Casella in stampa» scelta in Esporta.</p></details>
@@ -316,6 +335,7 @@ var DUNGEON = (function () {
         <div class="dg-bar">
           <label class="f dg-col">Colore<input type="color" id="dg-color" value="${color}"></label>
           <div class="dg-recent" id="dg-recent" aria-label="Colori usati di recente"></div>
+          <label class="f">Tipo di area<select id="dg-kind"><option value="s">Stanza numerata</option><option value="e">Area senza numero</option></select></label>
           <label class="f">Spessore<select id="dg-size"><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></label>
           <div class="zoomb" role="group" aria-label="Zoom"><button class="mini" data-z="-" aria-label="Rimpicciolisci">−</button><input type="range" id="dg-zoom" min="4" max="60" value="${zoom}" aria-label="Zoom"><button class="mini" data-z="+" aria-label="Ingrandisci">+</button><span id="dg-zpct" class="hint"></span><button class="btn small" data-z="fit">Adatta</button></div>
           <label class="chk"><input type="checkbox" id="dg-grid" checked> Griglia</label>
@@ -359,12 +379,16 @@ var DUNGEON = (function () {
       if (t.id === 'dg-color') { color = t.value; renderRecent(); }
       else if (t.id === 'dg-zoom') { const r = wrap.getBoundingClientRect(); zoomAt(+t.value, r.left + wrap.clientWidth / 2, r.top + wrap.clientHeight / 2); }
       else if (t.id === 'dg-w' || t.id === 'dg-h') { root.querySelector('#dg-fmt').value = ''; dimHint(); }
+      else if (t.id === 'dg-notes') { cur.notes = t.value.slice(0, 20000); saveAll(); }
       else if (t.id === 'dg-name') { cur.name = t.value.trim() || 'Senza nome'; const o = el.querySelector(`#dg-maps option[value="${cur.id}"]`); if (o) o.textContent = `${cur.name} (${cur.w}×${cur.h})`; saveAll(); }
     });
     el.addEventListener('change', e => {
       const t = e.target;
       if (t.id === 'dg-color') useColor();
       else if (t.id === 'dg-size') size = +t.value;
+      else if (t.id === 'dg-kind') kind = t.value === 'e' ? 'e' : 's';
+      else if (t.id === 'dg-sc') { cur.sc = +t.value; saveAll(); dimHint(); pagesHint(); }
+      else if (t.id === 'dg-iw') { cur.iw = t.checked; commit(); }
       else if (t.id === 'dg-grid') { gridOn = t.checked; draw(); }
       else if (t.id === 'dg-num') { numbers = t.checked; draw(); }
       else if (t.id === 'dg-maps') switchTo(maps.find(m => m.id === t.value));
@@ -386,6 +410,10 @@ var DUNGEON = (function () {
       const dims = () => [clamp(+el.querySelector('#dg-w').value || 40, 10, 200), clamp(+el.querySelector('#dg-h').value || 28, 10, 200)];
       if (a === 'undo' && undo.length) { redo.push(cur.cells); cur.cells = undo.pop(); updUndo(); commit(); }
       else if (a === 'redo' && redo.length) { undo.push(cur.cells); cur.cells = redo.pop(); updUndo(); commit(); }
+      else if (a === 'ready') {
+        const f = root.querySelector('#dg-ready').value;
+        fetch(f).then(r => { if (!r.ok) throw new Error(); return r.blob(); }).then(b => importJson(new File([b], f))).catch(() => H.toast('Non riesco ad aprire la mappa pronta.'));
+      }
       else if (a === 'resize') {
         const [w, h] = dims(); if (w === cur.w && h === cur.h) { H.toast('La mappa ha già queste dimensioni.'); return; }
         const cells = new Array(w * h).fill(''); let lost = 0;
@@ -411,7 +439,7 @@ var DUNGEON = (function () {
       }
       else if (a === 'pdf') exportPdf(b);
       else if (a === 'png') exportPng();
-      else if (a === 'json') save(fileBase() + '.json', JSON.stringify({ tipo: 'dungeon-compendio', versione: 1, name: cur.name, w: cur.w, h: cur.h, cells: cur.cells }));
+      else if (a === 'json') save(fileBase() + '.json', JSON.stringify({ tipo: 'dungeon-compendio', versione: 2, name: cur.name, w: cur.w, h: cur.h, sc: cur.sc || 1.5, iw: !!cur.iw, notes: cur.notes || '', cells: cur.cells }));
     });
     // le scorciatoie da tastiera valgono solo in questa vista
     document.addEventListener('keydown', e => {
@@ -484,7 +512,7 @@ var DUNGEON = (function () {
     const p = root && root.querySelector('#dg-dimhint'); if (!p) return;
     const W = clamp(+root.querySelector('#dg-w').value || 0, 10, 200), Hh = clamp(+root.querySelector('#dg-h').value || 0, 10, 200);
     const L = layout(W, Hh);
-    p.textContent = `${W} × ${Hh} caselle (${String(W * 1.5).replace('.', ',')} × ${String(Hh * 1.5).replace('.', ',')} m): con casella da ${cmTxt(L.cell)} cm ${L.pages === 1 ? 'sta in 1 foglio A4' : `servono ${L.pages} fogli A4 ${L.land ? 'orizzontali' : 'verticali'} (${L.nx} × ${L.ny})`}.`;
+    const sc = cur.sc || 1.5; p.textContent = `${W} × ${Hh} caselle (${String(W * sc).replace('.', ',')} × ${String(Hh * sc).replace('.', ',')} m): con casella da ${cmTxt(L.cell)} cm ${L.pages === 1 ? 'sta in 1 foglio A4' : `servono ${L.pages} fogli A4 ${L.land ? 'orizzontali' : 'verticali'} (${L.nx} × ${L.ny})`}.`;
   }
   function applyFormat() {
     const n = +root.querySelector('#dg-fmt').value; if (!n) return;
@@ -509,7 +537,7 @@ var DUNGEON = (function () {
       const pdf = new window.jspdf.jsPDF({ orientation: ovLand ? 'landscape' : 'portrait', unit: 'mm', format: 'a4' });
       let PWc = ovLand ? 297 : 210;
       const head = (t, sub) => { pdf.setFont('times', 'bold'); pdf.setFontSize(15); pdf.setTextColor(20); pdf.text(t, MARG, 12); pdf.setFont('helvetica', 'normal'); pdf.setFontSize(8.5); pdf.setTextColor(90); pdf.text(sub, PWc - MARG, 12, { align: 'right' }); };
-      const scale = `${cur.w} × ${cur.h} caselle · 1 casella = 1,5 m · casella ${cm} cm`;
+      const scale = `${cur.w} × ${cur.h} caselle · 1 casella = ${String(cur.sc || 1.5).replace('.', ',')} m · casella ${cm} cm`;
       const name = cur.name || 'Dungeon';
       if (L.pages === 1) {
         const px = Math.max(16, Math.min(120, Math.round(L.cell * 8), Math.floor(4000 / Math.max(cur.w, cur.h))));
@@ -536,9 +564,16 @@ var DUNGEON = (function () {
           head(`${name} · foglio ${n} di ${L.pages}`, `riga ${ty + 1}, colonna ${tx + 1} · caselle ${cx + 1}–${cx + cw} × ${cy + 1}–${cy + ch} · ${cm} cm`);
           pdf.addImage(c.toDataURL('image/png'), 'PNG', MARG, TOP, cw * L.cell, ch * L.cell);
           pdf.setFontSize(8); pdf.setTextColor(120);
-          if (tx < L.nx - 1) pdf.text(`continua sul foglio ${n + 1} →`, MARG + cw * L.cell, TOP + ch * L.cell + 5, { align: 'right' });
-          if (ty < L.ny - 1) pdf.text(`↓ continua sul foglio ${n + L.nx}`, MARG, TOP + ch * L.cell + 5);
+          if (tx < L.nx - 1) pdf.text(`segue a destra: foglio ${n + 1}`, MARG + cw * L.cell, TOP + ch * L.cell + 5, { align: 'right' });
+          if (ty < L.ny - 1) pdf.text(`segue sotto: foglio ${n + L.nx}`, MARG, TOP + ch * L.cell + 5);
         }
+      }
+      if ((cur.notes || '').trim()) {
+        pdf.addPage('a4', 'portrait'); PWc = 210;
+        head(`${name} · legenda`, scale);
+        pdf.setFont('helvetica', 'normal'); pdf.setFontSize(10); pdf.setTextColor(25);
+        const lines = pdf.splitTextToSize(cur.notes.trim(), 190); let y = 24;
+        for (const ln of lines) { if (y > 287) { pdf.addPage('a4', 'portrait'); head(`${name} · legenda (segue)`, scale); pdf.setFont('helvetica', 'normal'); pdf.setFontSize(10); pdf.setTextColor(25); y = 24; } pdf.text(ln, MARG, y); y += 4.8; }
       }
       const blob = pdf.output('blob');
       if (!(await save(fileBase() + '.pdf', blob))) showImage(renderCanvas(Math.max(8, Math.min(40, Math.floor(6000 / Math.max(cur.w, cur.h))))), 'Mappa da stampare');
@@ -552,8 +587,8 @@ var DUNGEON = (function () {
       const o = JSON.parse(await file.text());
       const w = +o.w, h = +o.h;
       if (!Array.isArray(o.cells) || !(w >= 5 && w <= 200 && h >= 5 && h <= 200) || o.cells.length !== w * h) throw new Error('formato');
-      const cells = o.cells.map(v => (typeof v === 'string' && /^[sc]#[0-9a-f]{6}$/i.test(v)) ? v : '');
-      const m = { id: uid(), name: String(o.name || file.name.replace(/\.json$/i, '')).slice(0, 80), w, h, cells };
+      const cells = o.cells.map(v => (typeof v === 'string' && /^[sce]#[0-9a-f]{6}$/i.test(v)) ? v : '');
+      const m = { id: uid(), name: String(o.name || (file.name || 'mappa').replace(/\.json$/i, '')).slice(0, 80), w, h, cells, sc: [1.5, 3, 5, 10].includes(+o.sc) ? +o.sc : 1.5, iw: !!o.iw, notes: String(o.notes || '').slice(0, 20000) };
       maps.unshift(m); switchTo(m); H.toast(`«${m.name}» aperto`);
     } catch (e) { H.toast('Questo file non è una mappa del compendio.'); }
   }
