@@ -270,9 +270,13 @@ var DUNGEON = (function () {
           <label class="f">Dungeon salvati<select id="dg-maps"></select></label>
           <label class="f">Nome<input type="text" id="dg-name" maxlength="80"></label>
           <div class="btnrow"><button class="btn small" data-a="new">Nuova vuota</button><button class="btn small" data-a="dup">Duplica</button><button class="btn small" data-a="del">Elimina</button></div>
-          <details class="more"><summary><span>Dimensioni della nuova mappa</span></summary>
+          <details class="more" open><summary><span>Dimensioni della mappa</span></summary>
+            <div class="two"><label class="f">Formato in fogli A4<select id="dg-fmt"><option value="">Personalizzato</option><option value="1">1 foglio</option><option value="2">2 × 2 fogli</option><option value="3">3 × 3 fogli</option><option value="4">4 × 4 fogli</option></select></label>
+            <label class="f">Fogli<select id="dg-ori"><option value="land">Orizzontali</option><option value="port">Verticali</option></select></label></div>
             <div class="two"><label class="f">Larghezza<input type="number" id="dg-w" min="10" max="200" value="${cur.w}"></label><label class="f">Altezza<input type="number" id="dg-h" min="10" max="200" value="${cur.h}"></label></div>
-            <p class="hint">Valgono per «Nuova vuota» e per la base casuale, fino a 200 × 200 caselle. Una casella equivale a 1,5 m.</p></details>
+            <p class="hint" id="dg-dimhint" aria-live="polite"></p>
+            <button class="btn small" data-a="resize">Ridimensiona la mappa aperta</button>
+            <p class="hint">Valgono per «Nuova vuota», per la base casuale e per «Ridimensiona», fino a 200 × 200 caselle. Una casella equivale a 1,5 m. Il conto dei fogli usa la «Casella in stampa» scelta in Esporta.</p></details>
         </section>
         <section class="panel"><h3>Base casuale</h3>
           <div class="two"><label class="f">Stanze<input type="number" id="dg-n" min="1" max="40" value="${g.n}"></label>
@@ -314,7 +318,7 @@ var DUNGEON = (function () {
     </div>`;
     cv = el.querySelector('#dg-cv'); ctx = cv.getContext('2d'); wrap = el.querySelector('#dg-wrap');
     const tip = () => { el.querySelector('#dg-tip').textContent = TOOLS.find(t => t[0] === tool)[2] + '.'; wrap.classList.toggle('pan', tool === 'sposta'); };
-    tip(); mapList(); renderRecent(); updUndo(); draw(); pagesHint();
+    tip(); mapList(); renderRecent(); updUndo(); draw(); pagesHint(); dimHint();
 
     cv.addEventListener('pointerdown', onDown);
     cv.addEventListener('pointermove', onMove);
@@ -325,6 +329,7 @@ var DUNGEON = (function () {
       const t = e.target;
       if (t.id === 'dg-color') { color = t.value; renderRecent(); }
       else if (t.id === 'dg-zoom') { zoom = +t.value; draw(); }
+      else if (t.id === 'dg-w' || t.id === 'dg-h') { root.querySelector('#dg-fmt').value = ''; dimHint(); }
       else if (t.id === 'dg-name') { cur.name = t.value.trim() || 'Senza nome'; const o = el.querySelector(`#dg-maps option[value="${cur.id}"]`); if (o) o.textContent = `${cur.name} (${cur.w}×${cur.h})`; saveAll(); }
     });
     el.addEventListener('change', e => {
@@ -334,7 +339,8 @@ var DUNGEON = (function () {
       else if (t.id === 'dg-grid') { gridOn = t.checked; draw(); }
       else if (t.id === 'dg-num') { numbers = t.checked; draw(); }
       else if (t.id === 'dg-maps') switchTo(maps.find(m => m.id === t.value));
-      else if (t.id === 'dg-cell') pagesHint();
+      else if (t.id === 'dg-cell') { pagesHint(); if (root.querySelector('#dg-fmt').value) applyFormat(); else dimHint(); }
+      else if (t.id === 'dg-fmt' || t.id === 'dg-ori') applyFormat();
       else if (t.id === 'dg-file') importJson(t.files[0]).finally(() => { t.value = ''; });
     });
     el.addEventListener('click', e => {
@@ -345,6 +351,13 @@ var DUNGEON = (function () {
       const dims = () => [clamp(+el.querySelector('#dg-w').value || 40, 10, 200), clamp(+el.querySelector('#dg-h').value || 28, 10, 200)];
       if (a === 'undo' && undo.length) { redo.push(cur.cells); cur.cells = undo.pop(); updUndo(); commit(); }
       else if (a === 'redo' && redo.length) { undo.push(cur.cells); cur.cells = redo.pop(); updUndo(); commit(); }
+      else if (a === 'resize') {
+        const [w, h] = dims(); if (w === cur.w && h === cur.h) { H.toast('La mappa ha già queste dimensioni.'); return; }
+        const cells = new Array(w * h).fill(''); let lost = 0;
+        for (let y = 0; y < cur.h; y++) for (let x = 0; x < cur.w; x++) { const v = cur.cells[y * cur.w + x]; if (!v) continue; if (x < w && y < h) cells[y * w + x] = v; else lost++; }
+        cur.w = w; cur.h = h; cur.cells = cells; undo = []; redo = []; updUndo(); mapList(); commit();
+        H.toast(lost ? `Mappa ridimensionata: ${lost} caselle disegnate sono rimaste fuori.` : 'Mappa ridimensionata.');
+      }
       else if (a === 'clear') { snapshot(); cur.cells = new Array(cur.w * cur.h).fill(''); commit(); H.toast('Mappa svuotata. «Annulla» la riporta indietro.'); }
       else if (a === 'new') { const [w, h] = dims(); const m = blank(w, h, 'Dungeon ' + (maps.length + 1)); maps.unshift(m); switchTo(m); }
       else if (a === 'dup') { const m = JSON.parse(JSON.stringify(cur)); m.id = uid(); m.name = cur.name + ' (copia)'; maps.unshift(m); switchTo(m); }
@@ -410,17 +423,20 @@ var DUNGEON = (function () {
   }
   // impaginazione su fogli A4: casella mai sotto i 5 mm
   const MIN_MM = 5, MARG = 10, TOP = 18, BOT = 10;
-  function layout() {
-    const sel = root.querySelector('#dg-cell'); const choice = sel ? sel.value : 'fit';
+  const cellChoice = () => { const sel = root && root.querySelector('#dg-cell'); return sel ? sel.value : 'fit'; };
+  const PAGE = land => { const PW = land ? 297 : 210, PH = land ? 210 : 297; return { PW, PH, aw: PW - MARG * 2, ah: PH - TOP - BOT }; };
+  const cmTxt = mm => String(Number((mm / 10).toFixed(2))).replace('.', ',');
+  function layout(W, Hh) {
+    W = W || cur.w; Hh = Hh || cur.h; const choice = cellChoice();
     const opts = [true, false].map(land => {
       const PW = land ? 297 : 210, PH = land ? 210 : 297, aw = PW - MARG * 2, ah = PH - TOP - BOT;
-      let cell = choice === 'fit' ? Math.min(aw / cur.w, ah / cur.h, 25) : +choice;
+      let cell = choice === 'fit' ? Math.min(aw / W, ah / Hh, 25) : +choice;
       cell = Math.max(MIN_MM, cell);
       const cpp = Math.max(1, Math.floor(aw / cell + 1e-6)), rpp = Math.max(1, Math.floor(ah / cell + 1e-6));
-      const nx = Math.ceil(cur.w / cpp), ny = Math.ceil(cur.h / rpp);
+      const nx = Math.ceil(W / cpp), ny = Math.ceil(Hh / rpp);
       return { land, PW, PH, aw, ah, cell, cpp, rpp, nx, ny, pages: nx * ny };
     });
-    opts.sort((a, b) => a.pages - b.pages || (b.cell - a.cell) || ((cur.w >= cur.h) === a.land ? -1 : 1));
+    opts.sort((a, b) => a.pages - b.pages || (b.cell - a.cell) || ((W >= Hh) === a.land ? -1 : 1));
     return opts[0];
   }
   function pagesHint() {
@@ -428,6 +444,22 @@ var DUNGEON = (function () {
     const L = layout(); const cm = String(Number((L.cell / 10).toFixed(2))).replace('.', ',');
     p.textContent = L.pages === 1 ? `Un foglio A4 ${L.land ? 'orizzontale' : 'verticale'}, casella di ${cm} cm.`
       : `${L.pages} fogli A4 ${L.land ? 'orizzontali' : 'verticali'} da affiancare (${L.nx} × ${L.ny}), casella di ${cm} cm, più una pagina d'insieme.`;
+  }
+  function dimHint() {
+    const p = root && root.querySelector('#dg-dimhint'); if (!p) return;
+    const W = clamp(+root.querySelector('#dg-w').value || 0, 10, 200), Hh = clamp(+root.querySelector('#dg-h').value || 0, 10, 200);
+    const L = layout(W, Hh);
+    p.textContent = `${W} × ${Hh} caselle (${String(W * 1.5).replace('.', ',')} × ${String(Hh * 1.5).replace('.', ',')} m): con casella da ${cmTxt(L.cell)} cm ${L.pages === 1 ? 'sta in 1 foglio A4' : `servono ${L.pages} fogli A4 ${L.land ? 'orizzontali' : 'verticali'} (${L.nx} × ${L.ny})`}.`;
+  }
+  function applyFormat() {
+    const n = +root.querySelector('#dg-fmt').value; if (!n) return;
+    let choice = cellChoice();
+    if (choice === 'fit') { choice = '5'; root.querySelector('#dg-cell').value = '5'; pagesHint(); H.toast('Per i formati in fogli serve una casella fissa: ho scelto 0,5 cm in «Casella in stampa».'); }
+    const land = root.querySelector('#dg-ori').value === 'land'; const P = PAGE(land); const cell = +choice;
+    const cpp = Math.floor(P.aw / cell + 1e-6), rpp = Math.floor(P.ah / cell + 1e-6);
+    let W = n * cpp, Hh = n * rpp;
+    if (W > 200 || Hh > 200) { W = Math.min(W, 200); Hh = Math.min(Hh, 200); H.toast('Il formato supera 200 caselle: ho usato il massimo possibile.'); }
+    root.querySelector('#dg-w').value = W; root.querySelector('#dg-h').value = Hh; dimHint();
   }
   function tileCanvas(x0, y0, cols, rows, px) {
     const c = document.createElement('canvas'); c.width = cols * px; c.height = rows * px;
