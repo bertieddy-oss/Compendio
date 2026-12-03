@@ -340,7 +340,7 @@ var DUNGEON = (function () {
           <div class="zoomb" role="group" aria-label="Zoom"><button class="mini" data-z="-" aria-label="Rimpicciolisci">−</button><input type="range" id="dg-zoom" min="4" max="60" value="${zoom}" aria-label="Zoom"><button class="mini" data-z="+" aria-label="Ingrandisci">+</button><span id="dg-zpct" class="hint"></span><button class="btn small" data-z="fit">Adatta</button></div>
           <label class="chk"><input type="checkbox" id="dg-grid" checked> Griglia</label>
           <label class="chk"><input type="checkbox" id="dg-num" checked> Numeri</label>
-          <span class="btnrow"><button class="btn small" data-a="undo">Annulla</button><button class="btn small" data-a="redo">Ripeti</button><button class="btn small" data-a="clear">Svuota</button></span>
+          <span class="btnrow"><button class="btn small" data-a="undo">Annulla</button><button class="btn small" data-a="redo">Ripeti</button><button class="btn small" data-a="clear">Svuota</button><button class="btn small" data-a="nonum">Togli tutti i numeri</button></span>
         </div>
         <p class="hint" id="dg-tip"></p>
         <div class="dg-wrap" id="dg-wrap"><canvas id="dg-cv" aria-label="Mappa del dungeon"></canvas></div>
@@ -410,6 +410,13 @@ var DUNGEON = (function () {
       const dims = () => [clamp(+el.querySelector('#dg-w').value || 40, 10, 200), clamp(+el.querySelector('#dg-h').value || 28, 10, 200)];
       if (a === 'undo' && undo.length) { redo.push(cur.cells); cur.cells = undo.pop(); updUndo(); commit(); }
       else if (a === 'redo' && redo.length) { undo.push(cur.cells); cur.cells = redo.pop(); updUndo(); commit(); }
+      else if (a === 'nonum') {
+        if (!cur.cells.some(v => v && v[0] === 's')) { H.toast('Questa mappa non ha stanze numerate.'); return; }
+        snapshot(); cur.cells = cur.cells.map(v => v && v[0] === 's' ? 'e' + v.slice(1) : v);
+        cur.notes = (cur.notes || '').replace(/\n*LUOGHI NUMERATI\n(?:\d+\..*(?:\n|$))*/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+        const ta = root.querySelector('#dg-notes'); if (ta) ta.value = cur.notes;
+        commit(); H.toast('Numeri tolti: le aree restano con i loro colori. Annulla per tornare indietro.');
+      }
       else if (a === 'ready') {
         const f = root.querySelector('#dg-ready').value;
         fetch(f).then(r => { if (!r.ok) throw new Error(); return r.blob(); }).then(b => importJson(new File([b], f))).catch(() => H.toast('Non riesco ad aprire la mappa pronta.'));
