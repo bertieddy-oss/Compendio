@@ -82,6 +82,24 @@ function syncCustom() {
   if (VIEWS.mostri && VIEWS.mostri.refresh) VIEWS.mostri.refresh();
 }
 
+/* stima del GS col metodo della Guida del DM (stessa logica dei dati) */
+const CRT = [['0',13,6,3,1,13],['1/8',13,35,3,3,13],['1/4',13,49,3,5,13],['1/2',13,70,3,8,13],['1',13,85,3,14,13],['2',13,100,3,20,13],['3',13,115,4,26,13],['4',14,130,5,32,14],['5',15,145,6,38,15],['6',15,160,6,44,15],['7',15,175,6,50,15],['8',16,190,7,56,16],['9',16,205,7,62,16],['10',17,220,7,68,16],['11',17,235,8,74,17],['12',17,250,8,80,17],['13',18,265,8,86,18],['14',18,280,8,92,18],['15',18,295,8,98,18],['16',18,310,9,104,18],['17',19,325,10,110,19],['18',19,340,10,116,19],['19',19,355,10,122,19],['20',19,400,10,140,19],['21',19,445,11,158,20],['22',19,490,11,176,20],['23',19,535,11,194,20],['24',19,580,12,212,21],['25',19,625,12,230,21],['26',19,670,12,248,21],['27',19,715,13,266,22],['28',19,760,13,284,22],['29',19,805,13,302,22],['30',19,850,14,320,23]];
+function estimateCR(m) {
+  const hp = parseInt(m.hp, 10) || 0, ac = parseInt(m.ac, 10) || 0; if (hp <= 0 || ac <= 0) return '';
+  const avg = e => { let t = 0; for (const x of String(e || '').replace(/\s+/g, '').matchAll(/([+-]?)(?:(\d*)d(\d+)|(\d+))/g)) { const s = x[1] === '-' ? -1 : 1; if (x[3]) t += s * (+x[2] || 1) * (+x[3] + 1) / 2; else if (x[4]) t += s * +x[4]; } return t; };
+  let best = 0, bonus = null, dc = null, n = 1; const W = { two: 2, three: 3, four: 4, five: 5, due: 2, tre: 3, quattro: 4, cinque: 5 };
+  for (const a of (m.act || [])) {
+    let tot = 0, b = null;
+    for (const at of (a[2] || [])) { const p = at.split('|'); tot += avg(p[2]); if (b === null && /^[+-]?\d+$/.test((p[1] || '').trim())) b = parseInt(p[1], 10); }
+    const md = (a[1] || '').match(/(?:DC|CD) (\d+)/); if (tot > best) { best = tot; if (b !== null) bonus = b; } if (md && b === null) dc = Math.max(dc || 0, +md[1]);
+    if (/^multiatta/i.test(a[0])) { const mm = (a[1] || '').toLowerCase().match(/(?:makes|fa|effettua|compie) (\w+) /); n = mm ? (W[mm[1]] || 2) : 2; }
+  }
+  const dpr = best * n, cl = v => Math.max(0, Math.min(CRT.length - 1, v)), idx = (v, c) => { const i = CRT.findIndex(r => v <= r[c]); return i < 0 ? CRT.length - 1 : i; };
+  let d = idx(hp, 2); d = cl(d + Math.trunc((ac - CRT[d][1]) / 2));
+  let o = dpr ? idx(dpr, 4) : 0; if (dpr && bonus !== null) o = cl(o + Math.trunc((bonus - CRT[o][3]) / 2)); else if (dpr && dc !== null) o = cl(o + Math.trunc((dc - CRT[o][5]) / 2));
+  return CRT[Math.round((d + o) / 2)][0];
+}
+
 /* ================= caricamento dati ================= */
 const DATA = {};
 const LOADING = {};
@@ -346,7 +364,7 @@ function monsterHTML(m) {
   const extra = m.t.includes('(') ? ' ' + m.t.slice(m.t.indexOf('(')) : '';
   const blocks = (arr, title) => arr && arr.length ? `<h3>${title}</h3>${arr.map(b => `<div class="blk">${b[0] ? `<span class="nm">${esc(b[0])}.</span> ` : ''}${fmt(b[1]).replace('<div class="txt"><p>', '<div class="txt"><p>')}</div>`).join('')}` : '';
   const kv = [['Classe Armatura', m.ac], ['Punti ferita', m.hp], ['Velocità', speedIt(m.sp)]];
-  const kv2 = [['Tiri salvezza', m.sv], ['Abilità', m.sk], ['Vulnerabilità', m.vu && dmgIt(m.vu)], ['Resistenze', m.rs && dmgIt(m.rs)], ['Immunità ai danni', m.im && dmgIt(m.im)], ['Immunità alle condizioni', m.ci], ['Sensi', [m.se, m.pp ? `Percezione passiva ${m.pp}` : ''].filter(Boolean).join(', ')], ['Linguaggi', m.lg], ['Grado di sfida', m.cr ? `${m.cr} (${fmtN(XP[m.cr] || 0)} PE) · competenza ${sgn(profByCR(m.cr))}` : '—'], ['Ambiente', m.env && m.env.split(',').map(x => ENV[x.trim().toLowerCase()] || x.trim()).join(', ')]];
+  const kv2 = [['Tiri salvezza', m.sv], ['Abilità', m.sk], ['Vulnerabilità', m.vu && dmgIt(m.vu)], ['Resistenze', m.rs && dmgIt(m.rs)], ['Immunità ai danni', m.im && dmgIt(m.im)], ['Immunità alle condizioni', m.ci], ['Sensi', [m.se, m.pp ? `Percezione passiva ${m.pp}` : ''].filter(Boolean).join(', ')], ['Linguaggi', m.lg], ['Grado di sfida', m.cr ? `${m.cr} (${fmtN(XP[m.cr] || 0)} PE) · competenza ${sgn(profByCR(m.cr))}${m.cre ? ` · stimato col calcolatore${m.crn ? ', ' + m.crn : ''}` : ''}` : m.crv ? 'variabile: dipende dal livello del personaggio o dell\'incantatore' : '—'], ['Ambiente', m.env && m.env.split(',').map(x => ENV[x.trim().toLowerCase()] || x.trim()).join(', ')]];
   const mk = m.cu ? 'p:' + m.id : m.n + '|' + m.s;
   return `<h2>${esc(m.n)}</h2><p class="d-sub">${esc(tb)}${esc(extra)} di taglia ${esc(sz.toLowerCase())}, ${esc(ALIGN_IT(m.al))}</p>
   <figure class="mfig" data-mk="${esc(mk)}" data-mt="${esc(mtypeBase(m.t))}"></figure>
@@ -412,7 +430,7 @@ const abTxt = o => Object.entries(o).map(([k, v]) => `${sgn(v)} ${k}`).join(', '
 const srcOpts = d => [...new Set(d.filter(x => okGroup(x.g)).map(x => x.s))].sort((a, b) => a.localeCompare(b, 'it')).map(s => [s, s]);
 
 VIEWS.mostri = makeList({
-  key: 'mostri', trn: true, file: 'monsters', title: 'Mostri', intro: 'Bestiario completo con statistiche, azioni e tratti. Ogni mostro si manda alla Forgia o all\'Ordine con un tocco.',
+  key: 'mostri', trn: true, file: 'monsters', title: 'Mostri', intro: 'Bestiario completo con statistiche, azioni e tratti. Ogni mostro si manda alla Forgia o all\'Ordine con un tocco. GS con * = stimato col calcolatore.',
   ph: 'Nome del mostro, es. goblin, drago rosso…', one: 'mostro', many: 'mostri',
   hay: m => m.n + ' ' + m.t + ' ' + (MTYPE[mtypeBase(m.t)] || ''),
   filters: [
@@ -426,7 +444,7 @@ VIEWS.mostri = makeList({
     { id: 'cast', label: 'Solo incantatori', type: 'check', test: m => !!m.spl }
   ],
   sorts: [['nome', 'Nome', (a, b) => a.n.localeCompare(b.n)], ['gs', 'Grado di sfida, crescente', (a, b) => crNum(a.cr) - crNum(b.cr) || a.n.localeCompare(b.n)], ['gsd', 'Grado di sfida, decrescente', (a, b) => crNum(b.cr) - crNum(a.cr) || a.n.localeCompare(b.n)], ['pf', 'Punti ferita', (a, b) => parseInt(b.hp) - parseInt(a.hp)], ['ca', 'Classe Armatura', (a, b) => parseInt(b.ac) - parseInt(a.ac)]],
-  row: m => ({ t: m.n, s: `${MTYPE[mtypeBase(m.t)] || m.t} · ${SIZE[m.sz] || m.sz} · ${m.s}`, b: m.cr ? 'GS ' + m.cr : '—' }),
+  row: m => ({ t: m.n, s: `${MTYPE[mtypeBase(m.t)] || m.t} · ${SIZE[m.sz] || m.sz} · ${m.s}`, b: m.cr ? 'GS ' + m.cr + (m.cre ? '*' : '') : m.crv ? 'GS var.' : '—' }),
   detail: m => monsterHTML(m) + monsterActions(),
   bind: (m, d) => bindMonster(m, d)
 });
@@ -853,7 +871,7 @@ const downloads = () => dlP || (dlP = (window.claude && typeof window.claude.use
 VIEWS.dungeon = { mount: el => DUNGEON.mount(el, { toast, openDlg, esc, STORE, downloads }), refresh: () => DUNGEON.refresh() };
 
 /* ================= scheda del personaggio ================= */
-const COMP = { PERS_KEY, syncCustom, CR_LIST, SIZE, MTYPE, ABIL, DMG, crNum, XP, monsterHTML, monsterToChar, rollInit, addToOrdine, STORE, toast, openDlg, esc, copyText, loadMany, DATA, SKILL, okGroup, raceIt, clsIt, subGroup, SKIP_CF, statOf, DMG_CODE, spellToForgia, spellHTML, bindSpell, fmt, blankChar, addToForgia, downloads };
+const COMP = { estimateCR, PERS_KEY, syncCustom, CR_LIST, SIZE, MTYPE, ABIL, DMG, crNum, XP, monsterHTML, monsterToChar, rollInit, addToOrdine, STORE, toast, openDlg, esc, copyText, loadMany, DATA, SKILL, okGroup, raceIt, clsIt, subGroup, SKIP_CF, statOf, DMG_CODE, spellToForgia, spellHTML, bindSpell, fmt, blankChar, addToForgia, downloads };
 VIEWS.scheda = { mount: el => SCHEDA.mount(el, COMP), refresh: () => SCHEDA.refresh() };
 VIEWS.incontri = { mount: el => INCONTRI.mount(el, COMP), refresh: () => INCONTRI.refresh() };
 VIEWS.personali = { mount: el => PERSONALI.mount(el, COMP), refresh: () => PERSONALI.refresh() };

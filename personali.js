@@ -100,7 +100,7 @@ Branchi di questi lupi scheletrici vagano nei boschi dove si è combattuta un'an
     }
     if (!m.n) return { error: 'manca il campo NOME' };
     m.s = m.s || 'I miei mostri'; m.sz = m.sz || 'M'; m.t = m.t || 'monstrosity'; m.al = m.al || 'senza allineamento'; m.ac = m.ac || '10'; m.hp = m.hp || '1'; m.sp = m.sp || '30 ft.'; m.cr = m.cr || '';
-    if (!m.cr) warn.push('manca il GS: il mostro non avrà PE');
+    if (!m.cr) { const g = C.estimateCR(m); if (g) { m.cr = g; m.cre = 1; warn.push(`GS mancante: stimato ${g} col calcolatore`); } else warn.push('manca il GS e non ci sono PF e CA per stimarlo'); }
     if (!m.act || !m.act.some(a => a[2])) warn.push('nessun attacco con bonus e danni: nella Forgia non avrà armi');
     m.raw = block.trim();
     return { m, warn };
