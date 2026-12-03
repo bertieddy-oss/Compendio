@@ -295,7 +295,7 @@ var DUNGEON = (function () {
           <label class="f">Dungeon salvati<select id="dg-maps"></select></label>
           <label class="f">Nome<input type="text" id="dg-name" maxlength="80"></label>
           <div class="btnrow"><button class="btn small" data-a="new">Nuova vuota</button><button class="btn small" data-a="dup">Duplica</button><button class="btn small" data-a="del">Elimina</button></div>
-          <div class="btnrow"><label class="f">Mappe pronte<select id="dg-ready"><option value="citta-fortificata.json">Città fortificata · Pietralta</option></select></label><button class="btn small" data-a="ready">Apri</button></div>
+          <div class="btnrow"><label class="f">Mappe pronte<select id="dg-ready"><option value="citta-fortificata.json">Città fortificata · Pietralta</option><option value="citta-murata-base.json">Città murata · base da completare</option></select></label><button class="btn small" data-a="ready">Apri</button></div>
           <label class="f">Legenda e note<textarea id="dg-notes" rows="5" placeholder="1. Locanda del Cinghiale…  Si stampa nell'ultima pagina del PDF."></textarea></label>
           <details class="more" open><summary><span>Dimensioni della mappa</span></summary>
             <div class="two"><label class="f">Formato in fogli A4<select id="dg-fmt"><option value="">Personalizzato</option><option value="1">1 foglio</option><option value="2">2 × 2 fogli</option><option value="3">3 × 3 fogli</option><option value="4">4 × 4 fogli</option></select></label>
