@@ -1,0 +1,192 @@
+/*
+VOICE: la scheda di carta che si tiene accanto ai dadi, ordinata e leggibile a colpo d'occhio.
+IDEA: un modulo stampato a inchiostro su carta avorio, con riquadri dagli angoli smussati ed etichette incise nel bordo.
+PICTURE: la scheda stessa, due fogli A4 che sullo schermo diventano interattivi.
+COLOUR and TYPE: avorio #FBF8F1, inchiostro #1E1B17, rosso ossido #7A1F1A per i titoli; Alegreya SC per le etichette, Alegreya Sans per i valori.
+LAYOUT: intestazione, fascia di combattimento, caratteristiche a sinistra con le abilità, attacchi e privilegi a destra; seconda pagina per magia e inventario.
+*/
+.sh-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin-bottom:14px}
+.sh-tools label.f{min-width:200px}
+.sh-wrap{overflow-x:auto;padding-bottom:12px}
+.sheet{--pp:#FBF8F1;--pi:#1E1B17;--pm:#6B6359;--pr:#7A1F1A;--pl:#CFC6B8;--pf:#F3EEE4;
+  color:var(--pi);font-family:'Alegreya Sans',system-ui,sans-serif;display:grid;gap:18px;color-scheme:light}
+.page{background:var(--pp);border:1px solid #d9d2c4;box-shadow:0 2px 0 #d9d2c4,0 12px 28px rgb(20 16 10 / .12);padding:18px;display:grid;gap:12px;
+  background-image:radial-gradient(rgb(120 100 70 / .05) 1px,transparent 1px);background-size:6px 6px}
+.pg-title{display:flex;justify-content:space-between;align-items:baseline;border-bottom:3px double var(--pi);padding-bottom:4px;gap:10px}
+.pg-title b{font-family:'Alegreya SC',Georgia,serif;font-size:1.05rem;letter-spacing:.02em;color:var(--pr)}
+.pg-title span{font-family:'Alegreya SC',Georgia,serif;font-size:.8rem;color:var(--pm)}
+
+/* riquadro a doppio filo con etichetta incisa nel bordo */
+.bx{position:relative;border:2px solid var(--pi);border-radius:12px;background:#FFFDF8;padding:18px 10px 10px}
+.bx::before{content:"";position:absolute;inset:3px;border:1px solid var(--pl);border-radius:9px;pointer-events:none}
+.lab{position:absolute;top:-2px;left:12px;max-width:calc(100% - 20px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:var(--pi);color:#FBF8F1;font-family:'Alegreya SC',Georgia,serif;font-weight:700;font-size:.7rem;letter-spacing:.03em;padding:1px 9px 2px;border-radius:0 0 7px 7px;z-index:1}
+.bx.c .lab{left:50%;transform:translateX(-50%)}
+.sub-l{display:block;font-family:'Alegreya SC',Georgia,serif;font-size:.7rem;color:var(--pm);margin-top:2px}
+
+.sheet input,.sheet select,.sheet textarea{font:inherit;color:var(--pi);background:transparent;border:0;border-bottom:1px solid var(--pl);border-radius:0;min-height:30px;padding:2px 2px;width:100%;font-size:16px}
+.sheet textarea{border:1px solid var(--pl);background:repeating-linear-gradient(transparent 0 23px,var(--pl) 23px 24px);line-height:24px;min-height:120px;padding:0 4px;resize:vertical;font-family:'Alegreya Sans',system-ui,sans-serif}
+.sheet input:focus,.sheet select:focus,.sheet textarea:focus{outline:2px solid var(--pr);outline-offset:1px;background:#fff}
+.sheet input[type=number]{-moz-appearance:textfield;text-align:center}
+.sheet input[type=number]::-webkit-inner-spin-button{display:none}
+.big-in input{font-family:'Alegreya SC',Georgia,serif;font-size:1.6rem;font-weight:800;border-bottom:2px solid var(--pi)}
+
+/* intestazione */
+.hd{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+@media(min-width:760px){.hd{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}}
+.hd-f{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 10px}
+.hd-f .w2{grid-column:span 2}
+
+/* fascia di combattimento */
+.cb{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media(min-width:760px){.cb{grid-template-columns:minmax(0,1.1fr) repeat(5,minmax(0,1fr)) minmax(0,2.6fr) minmax(0,2fr)}}
+.stat{text-align:center;display:flex;flex-direction:column;justify-content:center;align-items:center;min-height:86px}
+.stat .v{font-family:'Alegreya SC',Georgia,serif;font-size:1.7rem;font-weight:800;line-height:1}
+.stat input{text-align:center;font-family:'Alegreya SC',Georgia,serif;font-size:1.5rem;font-weight:800;border-bottom:0;max-width:5em}
+.shield{position:relative;display:grid;place-items:center;min-height:96px}
+.shield svg{position:absolute;inset:0;width:100%;height:100%}
+.shield .in{position:relative;text-align:center;padding-top:6px}
+.shield input{width:3.2em;text-align:center;font-family:'Alegreya SC',Georgia,serif;font-size:1.8rem;font-weight:800;border-bottom:0}
+.shield .sub-l{margin-top:-2px}
+.hp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;align-items:end}
+.hp .cur input{font-family:'Alegreya SC',Georgia,serif;font-size:1.9rem;font-weight:800}
+.hp input{text-align:center}
+.hp .quick{grid-column:1/-1;display:flex;gap:6px;align-items:center}
+.hp .quick input{max-width:5em}
+.mini-b{border:1.5px solid var(--pi);background:#fff;color:var(--pi);font:600 .85rem 'Alegreya Sans',sans-serif;min-height:32px;padding:2px 10px;cursor:pointer;border-radius:4px}
+.mini-b:hover{background:var(--pf)}
+.mini-b.del{border-color:var(--pr);color:var(--pr)}
+.hd2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.ds{display:flex;flex-direction:column;gap:4px;font-size:.85rem}
+.ds div{display:flex;align-items:center;gap:4px}
+.ds b{font-family:'Alegreya SC',Georgia,serif;font-weight:500;min-width:4.4em;color:var(--pm)}
+
+/* pallini di competenza */
+.dot{width:20px;height:20px;border-radius:50%;border:2px solid var(--pi);background:#fff;cursor:pointer;flex:none;padding:0;display:inline-grid;place-items:center}
+.dot[data-v="1"]{background:var(--pi)}
+.dot[data-v="2"]{background:var(--pi);box-shadow:0 0 0 2px #fff,0 0 0 4px var(--pr)}
+.dot.sq{border-radius:3px}
+
+/* corpo */
+.body1{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+@media(min-width:760px){.body1{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.55fr)}}
+.col{display:grid;gap:12px;align-content:start}
+.ab{padding-top:20px}
+.ab-top{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:center;margin-bottom:6px}
+.ab-mod{width:64px;height:64px;border:2.5px solid var(--pi);border-radius:50%;display:grid;place-items:center;font-family:'Alegreya SC',Georgia,serif;font-size:1.7rem;font-weight:800;background:#fff;position:relative}
+.ab-mod::after{content:"";position:absolute;inset:3px;border-radius:50%;border:1px solid var(--pl)}
+.ab-sc{display:flex;flex-direction:column;align-items:flex-start}
+.ab-sc input{width:3.2em;text-align:center;font-size:1.15rem;font-weight:700;border:1.5px solid var(--pi);border-radius:6px;background:#fff}
+.sk{display:grid;grid-template-columns:auto 2.6em minmax(0,1fr);gap:6px;align-items:center;min-height:28px;font-size:.95rem}
+.sk .val{font-weight:700;text-align:right;font-variant-numeric:tabular-nums;border-bottom:1px solid var(--pl)}
+.sk.sv{border-bottom:1px dashed var(--pl);padding-bottom:4px;margin-bottom:2px;font-weight:600}
+.sk small{color:var(--pm);font-size:.78rem}
+.prof-l{display:grid;gap:4px;font-size:.92rem}
+.prof-l .r{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}
+.prof-l label{display:inline-flex;gap:5px;align-items:center;cursor:pointer}
+.prof-l input[type=checkbox],.sheet input[type=checkbox]{width:18px;height:18px;min-height:0;accent-color:#1E1B17}
+
+/* tabelle */
+table.st{width:100%;border-collapse:collapse;font-size:.92rem;table-layout:fixed}
+table.st .w-n{width:34%}table.st .w-s{width:52px}table.st .w-c{width:40px}table.st .w-m{width:44px}table.st .w-b{width:52px}table.st .w-d{width:84px}table.st .w-l{width:40px}table.st .w-t{width:20%}table.st td.sm{font-size:.82rem;line-height:1.15}
+.dmg-p{display:none}
+.tw{overflow-x:auto}
+@media(max-width:759px){.tw table.st{min-width:560px}}
+.blank-r{display:none}
+.stat .lab2{font-family:'Alegreya SC',Georgia,serif;font-weight:700;font-size:.72rem;color:var(--pi);margin-top:4px;line-height:1.1}
+table.st th{font-family:'Alegreya SC',Georgia,serif;font-weight:700;font-size:.75rem;color:var(--pm);text-align:left;border-bottom:2px solid var(--pi);padding:2px 4px}
+table.st td{border-bottom:1px solid var(--pl);padding:2px 3px;vertical-align:middle}
+table.st td input,table.st td select{border-bottom:0;min-height:32px}
+table.st .num{text-align:center;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+table.st .x{width:30px;text-align:center}
+.rm{border:0;background:none;color:var(--pr);font-size:1.1rem;cursor:pointer;min-width:30px;min-height:30px}
+.add{margin-top:6px}
+
+/* collegamenti al compendio */
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin:4px 0}
+.lk{border:1px solid var(--pi);background:#fff;color:var(--pi);font:500 .88rem 'Alegreya Sans',sans-serif;padding:3px 9px 3px 7px;border-radius:999px;cursor:pointer;min-height:30px;display:inline-flex;gap:5px;align-items:center}
+.lk::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--pr)}
+.lk small{color:var(--pm)}
+.lk:hover{background:var(--pf)}
+.lk.off{border-style:dashed;cursor:default}
+.lk.off::before{background:var(--pl)}
+.info{border:1.5px solid var(--pr);color:var(--pr);background:#fff;border-radius:50%;width:26px;height:26px;font:700 .85rem Georgia,serif;cursor:pointer;flex:none}
+.empty-s{color:var(--pm);font-style:italic;font-size:.9rem}
+.feat-list{display:grid;gap:4px}
+.feat-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;align-items:center}
+
+/* pagina 2 */
+.body2{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+@media(min-width:760px){.body2{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)}}
+.sc-top{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.slots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 12px}
+@media(min-width:760px){.slots{grid-template-columns:repeat(9,minmax(0,1fr))}}
+.slot{display:flex;flex-direction:column;align-items:center;gap:3px;border:1px solid var(--pl);padding:4px 2px;background:#fff}
+.slot b{font-family:'Alegreya SC',Georgia,serif;font-size:.85rem}
+.slot input{width:2.6em;min-height:26px;font-size:15px}
+.pips{display:flex;flex-wrap:wrap;gap:3px;justify-content:center;min-height:18px}
+.pip{width:15px;height:15px;border:1.5px solid var(--pi);border-radius:50%;background:#fff;padding:0;cursor:pointer}
+.pip.on{background:var(--pi)}
+.tagc{font-size:.72rem;font-weight:700;border:1px solid var(--pm);color:var(--pm);border-radius:3px;padding:0 3px;margin-left:3px}
+.coins{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;text-align:center}
+.coins input{text-align:center;font-weight:700}
+.att{display:grid;gap:4px}
+
+/* stampa: due fogli A4 */
+.sheet.pm{gap:0;width:794px}
+.sheet.pm .page{width:794px;height:1123px;overflow:hidden;box-shadow:none;border:0;padding:30px 30px 24px;align-content:start;background-image:none}
+.sheet.pm .hd{grid-template-columns:5fr 7fr}
+.sheet.pm .cb{grid-template-columns:1.1fr repeat(5,1fr) 2.6fr 2fr}
+.sheet.pm .body1{grid-template-columns:1fr 1fr 1.55fr}
+.sheet.pm .body2{grid-template-columns:1.7fr 1fr}
+.sheet.pm .slots{grid-template-columns:repeat(9,1fr)}
+.sheet.pm .noprint,.sheet.pm .rm,.sheet.pm .add,.sheet.pm .info,.sheet.pm .quick{display:none!important}
+.sheet.pm input,.sheet.pm select,.sheet.pm textarea{font-size:13px;min-height:22px}
+.sheet.pm select{appearance:none;-webkit-appearance:none}
+.sheet.pm textarea{resize:none;overflow:hidden;line-height:20px;background:repeating-linear-gradient(transparent 0 19px,var(--pl) 19px 20px)}
+.sheet.pm .sk{min-height:22px;font-size:.86rem}
+.sheet.pm table.st td input,.sheet.pm table.st td select{min-height:24px}
+.sheet.pm .lk{min-height:22px;font-size:.8rem;padding:1px 7px}
+.sheet.pm .ed{display:none}.sheet.pm .dmg-p{display:inline}.sheet.pm .dmg-e{display:none}
+.sheet.pm .bx{padding:15px 8px 7px}
+.sheet.pm .ab{padding-top:16px}
+.sheet.pm .ab-mod{width:46px;height:46px;font-size:1.3rem}
+.sheet.pm .ab-top{margin-bottom:2px;gap:8px}
+.sheet.pm .ab-sc input{font-size:14px;min-height:24px;width:2.8em}
+.sheet.pm .sk{min-height:19px;font-size:.82rem;gap:5px}
+.sheet.pm .dot{width:14px;height:14px;border-width:1.5px}
+.sheet.pm .body1,.sheet.pm .col,.sheet.pm .page{gap:8px}
+.sheet.pm .stat{min-height:70px}
+.sheet.pm .stat .v{font-size:1.4rem}
+.sheet.pm .shield{min-height:80px}
+.sheet.pm .big-in input{font-size:1.35rem}
+.sheet.pm .hd-f label{font-size:13px}
+.sheet.pm .prof-l{font-size:.8rem}
+.sheet.pm .prof-l input[type=checkbox]{width:13px;height:13px}
+.sheet.pm table.st{font-size:.8rem}
+.sheet.pm .pips .pip{width:12px;height:12px}
+@media print{
+  @page{size:A4;margin:0}
+  html,body{background:#fff!important;margin:0}
+  header.top,#toast,dialog,body.printing main>section:not(#v-scheda),body.printing #v-scheda>.view-head,body.printing .sh-tools{display:none!important}
+  body.printing main{padding:0;max-width:none}
+  body.printing .sh-wrap{overflow:visible;padding:0}
+  .sheet.pm .page{break-after:page;page-break-after:always}
+  .sheet.pm .page:last-child{break-after:auto;page-break-after:auto}
+}
+
+.sheet.pm .blank-r{display:table-row}
+.sheet.pm .blank-r td{height:25px}
+.sheet.pm .tw table.st{min-width:0}
+.sheet.pm .shield input,.sheet.pm .stat input{font-size:1.4rem;min-height:30px}
+.sheet.pm .hp .cur input{font-size:1.5rem}
+.sheet.pm .hp input,.sheet.pm .hd2 input{font-size:15px}
+.sheet.pm .ds{font-size:.72rem}
+.sheet.pm .ds b{min-width:5.2em}
+.sheet.pm .stat .lab2{font-size:.66rem}
+.insp{display:flex;align-items:center;gap:8px;margin-top:8px;font-family:'Alegreya SC',Georgia,serif;font-weight:700;font-size:.9rem}
+.sheet.pm .ds .dot{width:12px;height:12px}
+.sheet.pm .ds b{min-width:4.8em}
+.sheet.pm .ds div{gap:3px}
+.sheet.pm table.st td.sm{font-size:.74rem}
+.sheet.pm .shield .sub-l{font-size:.6rem}
+.sheet.pm .empty-s{display:none}

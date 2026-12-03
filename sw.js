@@ -1,5 +1,5 @@
 /* Service worker: rende il Compendio utilizzabile senza internet */
-const CACHE = 'compendio-4fdf380337';
+const CACHE = 'compendio-92851811c3';
 const FILES = [
 "./",
 "alegreya-latin-500-normal.woff2",
@@ -19,6 +19,7 @@ const FILES = [
 "feats.json",
 "fonts.css",
 "forgia.html",
+"html2canvas.min.js",
 "icon-192.png",
 "icon-512.png",
 "icon-maskable-512.png",
@@ -31,6 +32,8 @@ const FILES = [
 "ordine.html",
 "pwa.js",
 "races.json",
+"scheda.css",
+"scheda.js",
 "spells.json",
 "style.css"
 ];

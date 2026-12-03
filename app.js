@@ -824,6 +824,10 @@ let dlP = null;
 const downloads = () => dlP || (dlP = (window.claude && typeof window.claude.use === 'function') ? window.claude.use('downloads').catch(() => null) : Promise.resolve(window.APP_DOWNLOADS || null));
 VIEWS.dungeon = { mount: el => DUNGEON.mount(el, { toast, openDlg, esc, STORE, downloads }), refresh: () => DUNGEON.refresh() };
 
+/* ================= scheda del personaggio ================= */
+const COMP = { STORE, toast, openDlg, esc, copyText, loadMany, DATA, SKILL, okGroup, raceIt, clsIt, subGroup, SKIP_CF, statOf, DMG_CODE, spellToForgia, spellHTML, bindSpell, fmt, blankChar, addToForgia, downloads };
+VIEWS.scheda = { mount: el => SCHEDA.mount(el, COMP), refresh: () => SCHEDA.refresh() };
+
 /* ================= strumenti incorporati ================= */
 const TOOLS = {
   forgia: { file: 'forgia.html', title: 'Forgia degli scontri', text: 'Schede, scontri simulati e regolamento del combattimento dinamico. I mostri e i PNG che aggiungi dal compendio compaiono qui tra le schede.' },
@@ -848,7 +852,7 @@ for (const k of Object.keys(TOOLS)) {
 /* ================= navigazione ================= */
 const main = $('#main');
 const sections = {};
-const ORDER = ['mostri', 'incantesimi', 'oggetti', 'classi', 'razze', 'talenti', 'png', 'estrattore', 'nomi', 'dungeon', 'forgia', 'ordine'];
+const ORDER = ['mostri', 'incantesimi', 'oggetti', 'classi', 'razze', 'talenti', 'png', 'estrattore', 'nomi', 'dungeon', 'scheda', 'forgia', 'ordine'];
 let curView = null;
 function route() {
   let h = location.hash.slice(1); if (!ORDER.includes(h)) h = STORE.get('compendio-vista', 'mostri'); if (!ORDER.includes(h)) h = 'mostri';
