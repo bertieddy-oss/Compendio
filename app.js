@@ -30,7 +30,10 @@ const dlg = $('#dlg');
 function openDlg(title, html) {
   dlg.innerHTML = `<div class="dlg-h"><h2>${esc(title)}</h2><button class="btn small" data-close>Chiudi</button></div><div class="dlg-b">${html}</div>`;
   dlg.showModal();
+  afterRender(dlg.querySelector('.dlg-b'));
 }
+function afterRender(el) { try { if (window.IMMAGINI) IMMAGINI.fill(el); if (window.TRAD && TRAD.on) TRAD.translateIn(el); } catch (e) {} }
+window.toastMsg = m => toast(m);
 dlg.addEventListener('click', e => { if (e.target === dlg || e.target.closest('[data-close]')) dlg.close(); });
 function copyText(text, label) {
   const fallback = () => { openDlg(label || 'Copia il testo', `<p class="hint">Seleziona e copia il testo.</p><textarea rows="14" readonly>${esc(text)}</textarea>`); const t = $('textarea', dlg); t.focus(); t.select(); };
@@ -204,13 +207,13 @@ function monsterToChar(m, name) {
     const text = a[1] || '';
     if (/^multiatta/i.test(a[0])) { notes.push('Multiattacco: ' + text.replace(/\s+/g, ' ').slice(0, 160)); continue; }
     let types = [...text.matchAll(/\)\s*(acid|bludgeoning|cold|fire|force|lightning|necrotic|piercing|poison|psychic|radiant|slashing|thunder)\s+damage/gi)].map(x => DMG[x[1].toLowerCase()]);
-    if (!types.length) types = [...text.matchAll(/danni ([a-zàèéìòù]+)/gi)].map(x => x[1].toLowerCase());
+    if (!types.length) { const SG = { taglienti: 'tagliente', perforanti: 'perforante', contundenti: 'contundente', necrotici: 'necrotico', psichici: 'psichico', radiosi: 'radiante' }; types = [...text.matchAll(/danni (?:da )?([a-zàèéìòù]+)/gi)].map(x => SG[x[1].toLowerCase()] || x[1].toLowerCase()); }
     let used = false;
     for (const at of (a[2] || [])) {
       const p = at.split('|'); const bonus = (p[1] || '').trim(), dmg = (p[2] || '').replace(/\s+/g, '');
       if (!dmg) continue;
       if (bonus !== '' && !isNaN(parseInt(bonus, 10))) {
-        c.weapons.push({ id: uid(), name: p[0] || a[0], stat: '', fixed: parseInt(bonus, 10), dmg, dtype: types[0] || '', prof: true, magic: 0 });
+        c.weapons.push({ id: uid(), name: (a[2].length === 1 ? a[0] : p[0]) || a[0], stat: '', fixed: parseInt(bonus, 10), dmg, dtype: types[0] || '', prof: true, magic: 0 });
         used = true;
       } else {
         const last = c.weapons[c.weapons.length - 1];
@@ -257,7 +260,7 @@ function makeList(cfg) {
     const q = norm(st.q).trim(); const words = q ? q.split(/\s+/) : [];
     list = data.filter(it => {
       if (!okGroup(it.g)) return false;
-      if (words.length) { const h = norm(cfg.hay(it, st.txt)); if (!words.every(w => h.includes(w))) return false; }
+      if (words.length) { const h = norm(cfg.hay(it, st.txt) + (cfg.trn && window.TRAD && TRAD.on ? ' ' + (TRAD.name(it.n) || '') : '')); if (!words.every(w => h.includes(w))) return false; }
       for (const f of cfg.filters) { const v = st.f[f.id]; if (v === undefined || v === '' || v === false) continue; if (!f.test(it, v)) return false; }
       return true;
     });
@@ -269,9 +272,10 @@ function makeList(cfg) {
     const box = $('.rows', root), cnt = $('.count', root);
     const active = Object.values(st.f).filter(v => v !== '' && v !== false && v !== undefined).length;
     $('.more>summary span', root).textContent = active ? `Altri filtri (${active} attivi)` : 'Altri filtri';
-    cnt.innerHTML = `<span>${fmtN(list.length)} ${list.length === 1 ? cfg.one : cfg.many} su ${fmtN(data.length)}</span>${(st.q || active) ? '<button class="btn small" data-reset>Azzera filtri</button>' : ''}`;
+    cnt.innerHTML = `<span>${fmtN(list.length)} ${list.length === 1 ? cfg.one : cfg.many} su ${fmtN(data.length)}</span><span class="btnrow">${cfg.trn && window.TRAD && TRAD.on ? '<button class="btn small" data-trn>Traduci i nomi</button>' : ''}${(st.q || active) ? '<button class="btn small" data-reset>Azzera filtri</button>' : ''}</span>`;
     if (!list.length) { box.innerHTML = `<p class="empty">Nessun risultato. Prova a togliere qualche filtro o ad attivare altre fonti.</p>`; $('.more-btn', root).hidden = true; return; }
-    box.innerHTML = list.slice(0, st.shown).map(it => { const r = cfg.row(it); return `<button class="row" data-i="${it._i}" ${st.sel === it._i ? 'aria-current="true"' : ''}><span><b>${esc(r.t)}</b><small>${esc(r.s)}</small></span>${r.b != null ? `<span class="badge ${r.bc || ''}">${esc(r.b)}</span>` : ''}</button>`; }).join('');
+    const trn = cfg.trn && window.TRAD && TRAD.on;
+    box.innerHTML = list.slice(0, st.shown).map(it => { const r = cfg.row(it); const tn = trn && TRAD.name(it.n); if (tn && tn !== it.n) { r.s = it.n + ' · ' + r.s; r.t = tn; } return `<button class="row" data-i="${it._i}" ${st.sel === it._i ? 'aria-current="true"' : ''}><span><b>${esc(r.t)}</b><small>${esc(r.s)}</small></span>${r.b != null ? `<span class="badge ${r.bc || ''}">${esc(r.b)}</span>` : ''}</button>`; }).join('');
     const mb = $('.more-btn', root); mb.hidden = list.length <= st.shown; mb.textContent = `Mostra altri (${fmtN(list.length - st.shown)} rimanenti)`;
   }
   function show(i) {
@@ -281,6 +285,7 @@ function makeList(cfg) {
     if (matchMedia('(max-width: 899px)').matches) document.body.classList.add('locked');
     $$('.row', root).forEach(r => r.setAttribute('aria-current', r.dataset.i == i ? 'true' : 'false'));
     cfg.bind && cfg.bind(it, d);
+    afterRender(d);
   }
   function close() { const d = $('.detail', root); d.classList.remove('open'); document.body.classList.remove('locked'); }
   async function mount(el) {
@@ -318,6 +323,14 @@ function makeList(cfg) {
       const r = e.target.closest('.row'); if (r && r.closest('.rows')) { show(+r.dataset.i); return; }
       if (e.target.closest('.more-btn')) { st.shown += 80; renderRows(); return; }
       if (e.target.closest('.d-close')) { close(); return; }
+      const tb = e.target.closest('[data-trn]');
+      if (tb) {
+        tb.disabled = true; const all = data.filter(x => okGroup(x.g)).map(x => x.n);
+        TRAD.translateNames(all, (d, t) => { tb.textContent = `Traduco i nomi… ${d}/${t}`; if (d % 80 === 0) renderRows(); })
+          .then(n => { toast(n ? `${fmtN(n)} nomi tradotti` : 'Nomi già tradotti'); renderRows(); })
+          .catch(err => { toast('Traduzione dei nomi non riuscita.'); tb.disabled = false; tb.textContent = 'Traduci i nomi'; });
+        return;
+      }
       if (e.target.closest('[data-reset]')) { st.q = ''; st.f = {}; qi.value = ''; $$('[data-f]', el).forEach(x => { if (x.type === 'checkbox') x.checked = false; else x.value = ''; }); apply(); }
     });
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && !dlg.open) close(); });
@@ -334,7 +347,9 @@ function monsterHTML(m) {
   const blocks = (arr, title) => arr && arr.length ? `<h3>${title}</h3>${arr.map(b => `<div class="blk">${b[0] ? `<span class="nm">${esc(b[0])}.</span> ` : ''}${fmt(b[1]).replace('<div class="txt"><p>', '<div class="txt"><p>')}</div>`).join('')}` : '';
   const kv = [['Classe Armatura', m.ac], ['Punti ferita', m.hp], ['Velocità', speedIt(m.sp)]];
   const kv2 = [['Tiri salvezza', m.sv], ['Abilità', m.sk], ['Vulnerabilità', m.vu && dmgIt(m.vu)], ['Resistenze', m.rs && dmgIt(m.rs)], ['Immunità ai danni', m.im && dmgIt(m.im)], ['Immunità alle condizioni', m.ci], ['Sensi', [m.se, m.pp ? `Percezione passiva ${m.pp}` : ''].filter(Boolean).join(', ')], ['Linguaggi', m.lg], ['Grado di sfida', m.cr ? `${m.cr} (${fmtN(XP[m.cr] || 0)} PE) · competenza ${sgn(profByCR(m.cr))}` : '—'], ['Ambiente', m.env && m.env.split(',').map(x => ENV[x.trim().toLowerCase()] || x.trim()).join(', ')]];
+  const mk = m.cu ? 'p:' + m.id : m.n + '|' + m.s;
   return `<h2>${esc(m.n)}</h2><p class="d-sub">${esc(tb)}${esc(extra)} di taglia ${esc(sz.toLowerCase())}, ${esc(ALIGN_IT(m.al))}</p>
+  <figure class="mfig" data-mk="${esc(mk)}" data-mt="${esc(mtypeBase(m.t))}"></figure>
   <hr class="rule"><dl class="kv">${kv.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl><hr class="rule">
   <div class="abil">${ABIL.map((a, i) => `<div><b>${a}</b><span>${m.ab[i]} (${sgn(mod(m.ab[i]))})</span></div>`).join('')}</div><hr class="rule">
   <dl class="kv">${kv2.filter(x => x[1]).map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
@@ -397,7 +412,7 @@ const abTxt = o => Object.entries(o).map(([k, v]) => `${sgn(v)} ${k}`).join(', '
 const srcOpts = d => [...new Set(d.filter(x => okGroup(x.g)).map(x => x.s))].sort((a, b) => a.localeCompare(b, 'it')).map(s => [s, s]);
 
 VIEWS.mostri = makeList({
-  key: 'mostri', file: 'monsters', title: 'Mostri', intro: 'Bestiario completo con statistiche, azioni e tratti. Ogni mostro si manda alla Forgia o all\'Ordine con un tocco.',
+  key: 'mostri', trn: true, file: 'monsters', title: 'Mostri', intro: 'Bestiario completo con statistiche, azioni e tratti. Ogni mostro si manda alla Forgia o all\'Ordine con un tocco.',
   ph: 'Nome del mostro, es. goblin, drago rosso…', one: 'mostro', many: 'mostri',
   hay: m => m.n + ' ' + m.t + ' ' + (MTYPE[mtypeBase(m.t)] || ''),
   filters: [
@@ -417,7 +432,7 @@ VIEWS.mostri = makeList({
 });
 
 VIEWS.incantesimi = makeList({
-  key: 'incantesimi', file: 'spells', title: 'Incantesimi', intro: 'Tutti gli incantesimi, filtrabili per livello, scuola, classe e tempo di lancio. I testi sono in inglese, come nei manuali di origine.',
+  key: 'incantesimi', trn: true, file: 'spells', title: 'Incantesimi', intro: 'Tutti gli incantesimi, filtrabili per livello, scuola, classe e tempo di lancio. I testi sono in inglese, come nei manuali di origine.',
   ph: 'Nome dell\'incantesimo, es. fireball…', one: 'incantesimo', many: 'incantesimi', textSearch: true,
   hay: (s, txt) => s.n + (txt ? ' ' + s.x : ''),
   filters: [
@@ -437,7 +452,7 @@ VIEWS.incantesimi = makeList({
 });
 
 VIEWS.oggetti = makeList({
-  key: 'oggetti', file: 'items', title: 'Oggetti', intro: 'Armi, armature, equipaggiamento e oggetti magici, con rarità e sintonia.',
+  key: 'oggetti', trn: true, file: 'items', title: 'Oggetti', intro: 'Armi, armature, equipaggiamento e oggetti magici, con rarità e sintonia.',
   ph: 'Nome dell\'oggetto, es. bag of holding…', one: 'oggetto', many: 'oggetti', textSearch: true,
   hay: (it, txt) => it.n + ' ' + (ITYPE[it.ty] || '') + (txt ? ' ' + it.x : ''),
   filters: [
@@ -506,7 +521,7 @@ VIEWS.razze = makeList({
 });
 
 VIEWS.talenti = makeList({
-  key: 'talenti', file: 'feats', title: 'Talenti e background', intro: 'Talenti con prerequisiti e background con privilegi e tratti suggeriti.',
+  key: 'talenti', trn: true, file: 'feats', title: 'Talenti e background', intro: 'Talenti con prerequisiti e background con privilegi e tratti suggeriti.',
   ph: 'Nome del talento o del background…', one: 'voce', many: 'voci', textSearch: true,
   prep: () => DATA.feats.map(f => Object.assign({}, f, { k: 'f' })).concat(DATA.backgrounds.map(b => Object.assign({}, b, { k: 'b' }))).map((x, i) => Object.assign(x, { _i: i })),
   hay: (x, txt) => x.n + (txt ? ' ' + (x.x || '') + ' ' + (x.tr || []).map(t => t[1]).join(' ') : ''),
@@ -863,6 +878,27 @@ for (const k of Object.keys(TOOLS)) {
     }, refresh: () => {}
   };
 }
+
+/* ================= interruttore della traduzione ================= */
+function trButton() { const b = $('#tr-tog'); if (!b) return; b.setAttribute('aria-pressed', window.TRAD && TRAD.on ? 'true' : 'false'); b.textContent = window.TRAD && TRAD.on ? 'Traduzione: attiva' : 'Traduci in italiano'; }
+function trRefresh() { Object.values(VIEWS).forEach(v => { try { v.refresh && v.refresh(); } catch (e) {} }); $$('.detail.open, .detail').forEach(d => { if (d.querySelector('h2')) afterRender(d); }); }
+document.addEventListener('click', e => {
+  if (!e.target.closest('#tr-tog')) return;
+  if (!window.TRAD || !TRAD.avail) { openDlg('Traduzione automatica', '<p>La traduzione automatica delle descrizioni funziona nell\'app installata dal sito su GitHub, perché lì il telefono può scaricare il traduttore. Qui su Claude restano tradotte le parti fisse: attacchi, distanze, danni, sensi, lingue, tempi e durate.</p>'); return; }
+  if (TRAD.on) { TRAD.disable(); trButton(); trRefresh(); toast('Traduzione automatica spenta'); return; }
+  openDlg('Traduzione automatica', `<p>Le descrizioni in inglese vengono tradotte in italiano direttamente sul tuo dispositivo, quando apri una voce. Ogni traduzione viene ricordata e poi funziona anche offline.</p>
+    <p>La prima volta serve scaricare il traduttore: circa <b>100 MB</b>, meglio con il Wi-Fi. È una traduzione automatica: buona, ma qualche termine di gioco può uscire strano. Puoi sempre vedere l'originale.</p>
+    <div class="btnrow"><button class="btn primary" id="tr-go">Scarica e attiva</button></div><p class="hint" id="tr-prog" aria-live="polite"></p>`);
+});
+document.addEventListener('click', async e => {
+  const b = e.target.closest('#tr-go'); if (!b) return;
+  b.disabled = true; const p = $('#tr-prog'); const files = {};
+  try {
+    await TRAD.enable(m => { if (m.file && m.total) { files[m.file] = [m.loaded, m.total]; const l = Object.values(files).reduce((s, x) => s + x[0], 0), t = Object.values(files).reduce((s, x) => s + x[1], 0); p.textContent = `Download del traduttore: ${(l / 1048576).toFixed(0)} MB di ${(t / 1048576).toFixed(0)} MB`; } });
+    dlg.close(); trButton(); trRefresh(); toast('Traduzione automatica attiva');
+  } catch (err) { p.textContent = 'Download non riuscito: controlla la connessione e riprova.'; b.disabled = false; }
+});
+trButton();
 
 /* ================= navigazione ================= */
 const main = $('#main');

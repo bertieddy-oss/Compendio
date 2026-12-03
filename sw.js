@@ -1,5 +1,5 @@
 /* Service worker: rende il Compendio utilizzabile senza internet */
-const CACHE = 'compendio-a6ba5d826a';
+const CACHE = 'compendio-4ed63e9ac0';
 const FILES = [
 "./",
 "alegreya-latin-500-normal.woff2",
@@ -23,6 +23,7 @@ const FILES = [
 "icon-192.png",
 "icon-512.png",
 "icon-maskable-512.png",
+"immagini.js",
 "incontri.js",
 "index.html",
 "items.json",
@@ -37,7 +38,8 @@ const FILES = [
 "scheda.css",
 "scheda.js",
 "spells.json",
-"style.css"
+"style.css",
+"traduttore.js"
 ];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
@@ -47,5 +49,10 @@ self.addEventListener('activate', e => {
 });
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
-  e.respondWith(caches.match(e.request, { ignoreSearch: true }).then(r => r || fetch(e.request).catch(() => caches.match('./index.html'))));
+  const url = new URL(e.request.url);
+  if (url.origin !== self.location.origin) return; // modelli e risorse esterne: li gestisce il browser
+  e.respondWith(caches.match(e.request, { ignoreSearch: true }).then(r => r || fetch(e.request).then(res => {
+    if (res.ok && /\.(wasm|mjs|js)$/.test(url.pathname)) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); }
+    return res;
+  }).catch(() => caches.match('./index.html'))));
 });
