@@ -241,7 +241,7 @@ var DUNGEON = (function () {
     }
     drag = null; commit();
   }
-  function commit() { draw(); saveAll(); }
+  function commit() { draw(); saveAll(); pagesHint(); }
 
   /* ---------- colori ---------- */
   function setColor(c) { color = c; const i = root.querySelector('#dg-color'); if (i) i.value = c; renderRecent(); }
@@ -258,7 +258,7 @@ var DUNGEON = (function () {
     sel.innerHTML = maps.map(m => `<option value="${m.id}" ${m.id === cur.id ? 'selected' : ''}>${H.esc(m.name)} (${m.w}×${m.h})</option>`).join('');
     root.querySelector('#dg-name').value = cur.name;
   }
-  function switchTo(m) { cur = m; undo = []; redo = []; updUndo(); mapList(); draw(); saveAll(); }
+  function switchTo(m) { cur = m; undo = []; redo = []; updUndo(); mapList(); draw(); saveAll(); pagesHint(); }
 
   function mount(el, helpers) {
     H = helpers; root = el; loadAll();
@@ -271,8 +271,8 @@ var DUNGEON = (function () {
           <label class="f">Nome<input type="text" id="dg-name" maxlength="80"></label>
           <div class="btnrow"><button class="btn small" data-a="new">Nuova vuota</button><button class="btn small" data-a="dup">Duplica</button><button class="btn small" data-a="del">Elimina</button></div>
           <details class="more"><summary><span>Dimensioni della nuova mappa</span></summary>
-            <div class="two"><label class="f">Larghezza<input type="number" id="dg-w" min="10" max="100" value="${cur.w}"></label><label class="f">Altezza<input type="number" id="dg-h" min="10" max="100" value="${cur.h}"></label></div>
-            <p class="hint">Valgono per «Nuova vuota» e per la base casuale. Una casella equivale a 1,5 m.</p></details>
+            <div class="two"><label class="f">Larghezza<input type="number" id="dg-w" min="10" max="200" value="${cur.w}"></label><label class="f">Altezza<input type="number" id="dg-h" min="10" max="200" value="${cur.h}"></label></div>
+            <p class="hint">Valgono per «Nuova vuota» e per la base casuale, fino a 200 × 200 caselle. Una casella equivale a 1,5 m.</p></details>
         </section>
         <section class="panel"><h3>Base casuale</h3>
           <div class="two"><label class="f">Stanze<input type="number" id="dg-n" min="1" max="40" value="${g.n}"></label>
@@ -288,6 +288,8 @@ var DUNGEON = (function () {
           <p class="hint">Sostituisce la mappa aperta. Puoi sempre tornare indietro con «Annulla».</p>
         </section>
         <section class="panel"><h3>Esporta</h3>
+          <label class="f">Casella in stampa<select id="dg-cell"><option value="fit">Adatta al foglio (minimo 0,5 cm)</option><option value="25">2,5 cm (miniature)</option><option value="20">2 cm</option><option value="15">1,5 cm</option><option value="10">1 cm</option><option value="7.5">0,75 cm</option><option value="5">0,5 cm</option></select></label>
+          <p class="hint" id="dg-pages" aria-live="polite"></p>
           <label class="chk"><input type="checkbox" id="dg-eg" checked> Griglia sul pavimento</label>
           <label class="chk"><input type="checkbox" id="dg-en" checked> Numeri delle stanze</label>
           <div class="btnrow"><button class="btn primary" data-a="pdf">PDF da stampare</button><button class="btn" data-a="png">Immagine PNG</button></div>
@@ -301,7 +303,7 @@ var DUNGEON = (function () {
           <label class="f dg-col">Colore<input type="color" id="dg-color" value="${color}"></label>
           <div class="dg-recent" id="dg-recent" aria-label="Colori usati di recente"></div>
           <label class="f">Spessore<select id="dg-size"><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></label>
-          <label class="f">Zoom<input type="range" id="dg-zoom" min="10" max="44" value="${zoom}"></label>
+          <label class="f">Zoom<input type="range" id="dg-zoom" min="6" max="44" value="${zoom}"></label>
           <label class="chk"><input type="checkbox" id="dg-grid" checked> Griglia</label>
           <label class="chk"><input type="checkbox" id="dg-num" checked> Numeri</label>
           <span class="btnrow"><button class="btn small" data-a="undo">Annulla</button><button class="btn small" data-a="redo">Ripeti</button><button class="btn small" data-a="clear">Svuota</button></span>
@@ -312,7 +314,7 @@ var DUNGEON = (function () {
     </div>`;
     cv = el.querySelector('#dg-cv'); ctx = cv.getContext('2d'); wrap = el.querySelector('#dg-wrap');
     const tip = () => { el.querySelector('#dg-tip').textContent = TOOLS.find(t => t[0] === tool)[2] + '.'; wrap.classList.toggle('pan', tool === 'sposta'); };
-    tip(); mapList(); renderRecent(); updUndo(); draw();
+    tip(); mapList(); renderRecent(); updUndo(); draw(); pagesHint();
 
     cv.addEventListener('pointerdown', onDown);
     cv.addEventListener('pointermove', onMove);
@@ -332,6 +334,7 @@ var DUNGEON = (function () {
       else if (t.id === 'dg-grid') { gridOn = t.checked; draw(); }
       else if (t.id === 'dg-num') { numbers = t.checked; draw(); }
       else if (t.id === 'dg-maps') switchTo(maps.find(m => m.id === t.value));
+      else if (t.id === 'dg-cell') pagesHint();
       else if (t.id === 'dg-file') importJson(t.files[0]).finally(() => { t.value = ''; });
     });
     el.addEventListener('click', e => {
@@ -339,7 +342,7 @@ var DUNGEON = (function () {
       if (b.dataset.t) { tool = b.dataset.t; el.querySelectorAll('[data-t]').forEach(x => x.setAttribute('aria-pressed', x.dataset.t === tool)); tip(); return; }
       if (b.dataset.sw) { setColor(b.dataset.sw); return; }
       const a = b.dataset.a; if (!a) return;
-      const dims = () => [clamp(+el.querySelector('#dg-w').value || 40, 10, 100), clamp(+el.querySelector('#dg-h').value || 28, 10, 100)];
+      const dims = () => [clamp(+el.querySelector('#dg-w').value || 40, 10, 200), clamp(+el.querySelector('#dg-h').value || 28, 10, 200)];
       if (a === 'undo' && undo.length) { redo.push(cur.cells); cur.cells = undo.pop(); updUndo(); commit(); }
       else if (a === 'redo' && redo.length) { undo.push(cur.cells); cur.cells = redo.pop(); updUndo(); commit(); }
       else if (a === 'clear') { snapshot(); cur.cells = new Array(cur.w * cur.h).fill(''); commit(); H.toast('Mappa svuotata. «Annulla» la riporta indietro.'); }
@@ -398,32 +401,82 @@ var DUNGEON = (function () {
     }, 'image/png');
   }
   function exportPng() {
-    const c = renderCanvas(48);
+    const px = Math.max(8, Math.min(48, Math.floor(8000 / Math.max(cur.w, cur.h))));
+    const c = renderCanvas(px);
     c.toBlob(async b => { if (!(await save(fileBase() + '.png', b))) showImage(c, 'Immagine della mappa'); }, 'image/png');
   }
   function loadScript(src) {
     return new Promise((res, rej) => { if (window.jspdf) return res(); const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
   }
+  // impaginazione su fogli A4: casella mai sotto i 5 mm
+  const MIN_MM = 5, MARG = 10, TOP = 18, BOT = 10;
+  function layout() {
+    const sel = root.querySelector('#dg-cell'); const choice = sel ? sel.value : 'fit';
+    const opts = [true, false].map(land => {
+      const PW = land ? 297 : 210, PH = land ? 210 : 297, aw = PW - MARG * 2, ah = PH - TOP - BOT;
+      let cell = choice === 'fit' ? Math.min(aw / cur.w, ah / cur.h, 25) : +choice;
+      cell = Math.max(MIN_MM, cell);
+      const cpp = Math.max(1, Math.floor(aw / cell + 1e-6)), rpp = Math.max(1, Math.floor(ah / cell + 1e-6));
+      const nx = Math.ceil(cur.w / cpp), ny = Math.ceil(cur.h / rpp);
+      return { land, PW, PH, aw, ah, cell, cpp, rpp, nx, ny, pages: nx * ny };
+    });
+    opts.sort((a, b) => a.pages - b.pages || (b.cell - a.cell) || ((cur.w >= cur.h) === a.land ? -1 : 1));
+    return opts[0];
+  }
+  function pagesHint() {
+    const p = root && root.querySelector('#dg-pages'); if (!p) return;
+    const L = layout(); const cm = String(Number((L.cell / 10).toFixed(2))).replace('.', ',');
+    p.textContent = L.pages === 1 ? `Un foglio A4 ${L.land ? 'orizzontale' : 'verticale'}, casella di ${cm} cm.`
+      : `${L.pages} fogli A4 ${L.land ? 'orizzontali' : 'verticali'} da affiancare (${L.nx} × ${L.ny}), casella di ${cm} cm, più una pagina d'insieme.`;
+  }
+  function tileCanvas(x0, y0, cols, rows, px) {
+    const c = document.createElement('canvas'); c.width = cols * px; c.height = rows * px;
+    const g = c.getContext('2d'); g.translate(-x0 * px, -y0 * px); paint(g, cur, px, exportOpts()); return c;
+  }
   async function exportPdf(btn) {
     btn.disabled = true; const old = btn.textContent; btn.textContent = 'Preparo il PDF…';
     try {
       await loadScript(JSPDF);
-      const land = cur.w >= cur.h;
-      const pdf = new window.jspdf.jsPDF({ orientation: land ? 'landscape' : 'portrait', unit: 'mm', format: 'a4' });
-      const PW = land ? 297 : 210, PH = land ? 210 : 297, M = 12, top = 22, bottom = 12;
-      const aw = PW - M * 2, ah = PH - top - bottom;
-      const cellMm = Math.min(aw / cur.w, ah / cur.h);
-      const px = clamp(Math.round(cellMm * 12), 16, 60);
-      const c = renderCanvas(px);
-      const w = cur.w * cellMm, h = cur.h * cellMm, x = (PW - w) / 2, y = top + (ah - h) / 2;
-      pdf.setFont('times', 'bold'); pdf.setFontSize(18); pdf.text(cur.name || 'Dungeon', M, 14);
-      pdf.setFont('helvetica', 'normal'); pdf.setFontSize(9); pdf.setTextColor(90);
-      pdf.text(`${cur.w} × ${cur.h} caselle · 1 casella = 1,5 m · lato casella in stampa ${cellMm.toFixed(1).replace('.', ',')} mm`, PW - M, 14, { align: 'right' });
-      pdf.addImage(c.toDataURL('image/png'), 'PNG', x, y, w, h);
+      const L = layout(); const cm = String(Number((L.cell / 10).toFixed(2))).replace('.', ',');
+      const ovLand = L.pages === 1 ? L.land : cur.w >= cur.h;
+      const pdf = new window.jspdf.jsPDF({ orientation: ovLand ? 'landscape' : 'portrait', unit: 'mm', format: 'a4' });
+      let PWc = ovLand ? 297 : 210;
+      const head = (t, sub) => { pdf.setFont('times', 'bold'); pdf.setFontSize(15); pdf.setTextColor(20); pdf.text(t, MARG, 12); pdf.setFont('helvetica', 'normal'); pdf.setFontSize(8.5); pdf.setTextColor(90); pdf.text(sub, PWc - MARG, 12, { align: 'right' }); };
+      const scale = `${cur.w} × ${cur.h} caselle · 1 casella = 1,5 m · casella ${cm} cm`;
+      const name = cur.name || 'Dungeon';
+      if (L.pages === 1) {
+        const px = Math.max(16, Math.min(120, Math.round(L.cell * 8), Math.floor(4000 / Math.max(cur.w, cur.h))));
+        const c = renderCanvas(px); const w = cur.w * L.cell, h = cur.h * L.cell;
+        head(name, scale); pdf.addImage(c.toDataURL('image/png'), 'PNG', (L.PW - w) / 2, TOP + (L.ah - h) / 2, w, h);
+      } else {
+        // pagina d'insieme con la divisione in fogli
+        const OW = ovLand ? 297 : 210, OH = ovLand ? 210 : 297, oaw = OW - MARG * 2, oah = OH - TOP - BOT;
+        const fit = Math.min(oaw / cur.w, oah / cur.h); const opx = Math.max(6, Math.min(40, Math.floor(4000 / Math.max(cur.w, cur.h))));
+        const ov = renderCanvas(opx); const ow = cur.w * fit, oh = cur.h * fit, ox = (OW - ow) / 2, oy = TOP + (oah - oh) / 2;
+        head(name + ' · insieme', `${scale} · ${L.pages} fogli`); pdf.addImage(ov.toDataURL('image/png'), 'PNG', ox, oy, ow, oh);
+        pdf.setDrawColor(168, 35, 27); pdf.setLineWidth(0.4); pdf.setTextColor(168, 35, 27); pdf.setFontSize(10);
+        for (let ty = 0; ty < L.ny; ty++) for (let tx = 0; tx < L.nx; tx++) {
+          const cx = tx * L.cpp, cy = ty * L.rpp, cw = Math.min(L.cpp, cur.w - cx), ch = Math.min(L.rpp, cur.h - cy);
+          pdf.rect(ox + cx * fit, oy + cy * fit, cw * fit, ch * fit); pdf.text(String(ty * L.nx + tx + 1), ox + cx * fit + 2, oy + cy * fit + 5);
+        }
+        // un foglio per ogni riquadro, in scala reale
+        for (let ty = 0; ty < L.ny; ty++) for (let tx = 0; tx < L.nx; tx++) {
+          const n = ty * L.nx + tx + 1; btn.textContent = `Preparo il PDF… foglio ${n}/${L.pages}`; await new Promise(r => setTimeout(r, 0));
+          const cx = tx * L.cpp, cy = ty * L.rpp, cw = Math.min(L.cpp, cur.w - cx), ch = Math.min(L.rpp, cur.h - cy);
+          const px = Math.max(16, Math.min(120, Math.round(L.cell * 8), Math.floor(4000 / Math.max(cw, ch))));
+          const c = tileCanvas(cx, cy, cw, ch, px);
+          pdf.addPage('a4', L.land ? 'landscape' : 'portrait'); PWc = L.PW;
+          head(`${name} · foglio ${n} di ${L.pages}`, `riga ${ty + 1}, colonna ${tx + 1} · caselle ${cx + 1}–${cx + cw} × ${cy + 1}–${cy + ch} · ${cm} cm`);
+          pdf.addImage(c.toDataURL('image/png'), 'PNG', MARG, TOP, cw * L.cell, ch * L.cell);
+          pdf.setFontSize(8); pdf.setTextColor(120);
+          if (tx < L.nx - 1) pdf.text(`continua sul foglio ${n + 1} →`, MARG + cw * L.cell, TOP + ch * L.cell + 5, { align: 'right' });
+          if (ty < L.ny - 1) pdf.text(`↓ continua sul foglio ${n + L.nx}`, MARG, TOP + ch * L.cell + 5);
+        }
+      }
       const blob = pdf.output('blob');
-      if (!(await save(fileBase() + '.pdf', blob))) showImage(c, 'Mappa da stampare');
+      if (!(await save(fileBase() + '.pdf', blob))) showImage(renderCanvas(Math.max(8, Math.min(40, Math.floor(6000 / Math.max(cur.w, cur.h))))), 'Mappa da stampare');
     } catch (e) {
-      H.toast('Non riesco a creare il PDF qui: ti mostro l\'immagine da salvare.'); showImage(renderCanvas(40), 'Mappa da stampare');
+      H.toast('Non riesco a creare il PDF qui: ti mostro l\'immagine da salvare.'); showImage(renderCanvas(Math.max(8, Math.min(40, Math.floor(6000 / Math.max(cur.w, cur.h))))), 'Mappa da stampare');
     } finally { btn.disabled = false; btn.textContent = old; }
   }
   async function importJson(file) {
@@ -431,7 +484,7 @@ var DUNGEON = (function () {
     try {
       const o = JSON.parse(await file.text());
       const w = +o.w, h = +o.h;
-      if (!Array.isArray(o.cells) || !(w >= 5 && w <= 150 && h >= 5 && h <= 150) || o.cells.length !== w * h) throw new Error('formato');
+      if (!Array.isArray(o.cells) || !(w >= 5 && w <= 200 && h >= 5 && h <= 200) || o.cells.length !== w * h) throw new Error('formato');
       const cells = o.cells.map(v => (typeof v === 'string' && /^[sc]#[0-9a-f]{6}$/i.test(v)) ? v : '');
       const m = { id: uid(), name: String(o.name || file.name.replace(/\.json$/i, '')).slice(0, 80), w, h, cells };
       maps.unshift(m); switchTo(m); H.toast(`«${m.name}» aperto`);
