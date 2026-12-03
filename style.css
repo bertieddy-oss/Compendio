@@ -289,3 +289,6 @@ table.pt tr.off td{opacity:.5}
 p.ok{color:var(--heal);font-weight:700;margin:4px 0}
 .warn-l{margin:4px 0;padding-left:20px;color:var(--muted);font-size:.92rem}
 pre.fmt{background:var(--sunk);border:1px solid var(--line);padding:10px;font-size:13px;line-height:1.5;white-space:pre;overflow-x:auto}
+.manual{margin-bottom:12px}
+.manual .btnrow label.f{width:120px}
+@media(max-width:899px){.enc-grid>div:first-child{display:contents}.enc-grid #in-res{order:4}.enc-grid .actions{order:5}}
