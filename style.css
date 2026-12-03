@@ -308,3 +308,5 @@ pre.fmt{background:var(--sunk);border:1px solid var(--line);padding:10px;font-si
 .mf-act{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
 .mfig:has(.photo){grid-template-columns:minmax(0,1fr)}
 @media(max-width:600px){.mf-pic{width:110px;height:110px}.brand .tr-tog{margin-left:0}}
+.mf-cred a{font-weight:500}
+.mf-act code{font-size:.85rem;background:var(--sunk);padding:0 4px;overflow-wrap:anywhere}

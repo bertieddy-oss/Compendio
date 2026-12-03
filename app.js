@@ -367,7 +367,7 @@ function monsterHTML(m) {
   const kv2 = [['Tiri salvezza', m.sv], ['Abilità', m.sk], ['Vulnerabilità', m.vu && dmgIt(m.vu)], ['Resistenze', m.rs && dmgIt(m.rs)], ['Immunità ai danni', m.im && dmgIt(m.im)], ['Immunità alle condizioni', m.ci], ['Sensi', [m.se, m.pp ? `Percezione passiva ${m.pp}` : ''].filter(Boolean).join(', ')], ['Linguaggi', m.lg], ['Grado di sfida', m.cr ? `${m.cr} (${fmtN(XP[m.cr] || 0)} PE) · competenza ${sgn(profByCR(m.cr))}${m.cre ? ` · stimato col calcolatore${m.crn ? ', ' + m.crn : ''}` : ''}` : m.crv ? 'variabile: dipende dal livello del personaggio o dell\'incantatore' : '—'], ['Ambiente', m.env && m.env.split(',').map(x => ENV[x.trim().toLowerCase()] || x.trim()).join(', ')]];
   const mk = m.cu ? 'p:' + m.id : m.n + '|' + m.s;
   return `<h2>${esc(m.n)}</h2><p class="d-sub">${esc(tb)}${esc(extra)} di taglia ${esc(sz.toLowerCase())}, ${esc(ALIGN_IT(m.al))}</p>
-  <figure class="mfig" data-mk="${esc(mk)}" data-mt="${esc(mtypeBase(m.t))}"></figure>
+  <figure class="mfig" data-mk="${esc(mk)}" data-mt="${esc(mtypeBase(m.t))}" data-mn="${esc(m.n)}"></figure>
   <hr class="rule"><dl class="kv">${kv.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl><hr class="rule">
   <div class="abil">${ABIL.map((a, i) => `<div><b>${a}</b><span>${m.ab[i]} (${sgn(mod(m.ab[i]))})</span></div>`).join('')}</div><hr class="rule">
   <dl class="kv">${kv2.filter(x => x[1]).map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>

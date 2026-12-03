@@ -42,17 +42,41 @@ var IMMAGINI = (function () {
   }
   const urls = new Map();
 
+  /* immagini condivise: cartella immagini/ del sito, con i crediti in immagini/elenco.json */
+  const slug = n => String(n || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  let credits = null;
+  const loadCredits = () => credits || (credits = fetch('immagini/elenco.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : {}).catch(() => ({})));
+  function tryImg(src) { return new Promise(res => { const i = new Image(); i.onload = () => res(src); i.onerror = () => res(null); i.src = src; }); }
+  async function shared(name) {
+    if (window.claude) return null;
+    const c = await loadCredits(); const s = slug(name); const e = c[s];
+    if (e && e.file) return { src: 'immagini/' + e.file, e };
+    for (const ext of ['webp', 'jpg', 'png']) { const src = await tryImg(`immagini/${s}.${ext}`); if (src) return { src, e: e || null }; }
+    return null;
+  }
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  function creditLine(e) {
+    if (!e) return '';
+    const who = [e.autore, e.licenza].filter(Boolean).map(esc).join(' · ');
+    const link = e.fonte && /^https:\/\//.test(e.fonte) ? ` · <a href="${esc(e.fonte)}" target="_blank" rel="noopener">fonte</a>` : '';
+    return who || link ? `<span class="hint mf-cred">Immagine: ${who}${link}</span>` : '';
+  }
+
   async function fillOne(f) {
     f.dataset.done = '1';
-    const k = f.dataset.mk, t = f.dataset.mt;
+    const k = f.dataset.mk, t = f.dataset.mt, name = f.dataset.mn;
     const blob = await get(k);
     if (urls.has(k)) { URL.revokeObjectURL(urls.get(k)); urls.delete(k); }
-    let pic;
-    if (blob) { const u = URL.createObjectURL(blob); urls.set(k, u); pic = `<img src="${u}" alt="Immagine del mostro">`; }
-    else pic = svg(t);
-    f.innerHTML = `<div class="mf-pic${blob ? ' photo' : ''}">${pic}</div><div class="mf-act">
-      <label class="btn small">${blob ? 'Cambia foto' : 'Aggiungi foto'}<input type="file" accept="image/*" hidden data-mf-file></label>
-      ${blob ? '<button class="btn small" data-mf-del>Togli foto</button>' : ''}<span class="hint">${blob ? 'Foto salvata solo su questo dispositivo.' : 'Illustrazione del tipo. Puoi aggiungere una tua foto.'}</span></div>`;
+    let pic, note, cls = '';
+    if (blob) { const u = URL.createObjectURL(blob); urls.set(k, u); pic = `<img src="${u}" alt="Immagine del mostro">`; note = 'Foto personale, salvata solo su questo dispositivo.'; cls = ' photo'; }
+    else {
+      const sh = await shared(name);
+      if (sh) { pic = `<img src="${esc(sh.src)}" alt="Immagine del mostro" loading="lazy">`; note = creditLine(sh.e) || '<span class="hint">Immagine della cartella condivisa.</span>'; cls = ' photo'; }
+      else { pic = svg(t); note = `<span class="hint">Illustrazione del tipo. Per un'immagine condivisa usa il nome file <code>${esc(slug(name))}.jpg</code></span>`; }
+    }
+    f.innerHTML = `<div class="mf-pic${cls}">${pic}</div><div class="mf-act">
+      <label class="btn small">${blob ? 'Cambia foto personale' : 'Aggiungi foto personale'}<input type="file" accept="image/*" hidden data-mf-file></label>
+      ${blob ? '<button class="btn small" data-mf-del>Togli foto personale</button>' : ''}${blob ? `<span class="hint">${note}</span>` : note}</div>`;
   }
   function fill(el) { if (!el) return; el.querySelectorAll('.mfig:not([data-done])').forEach(fillOne); }
   document.addEventListener('change', async e => {
@@ -65,5 +89,5 @@ var IMMAGINI = (function () {
     const d = e.target.closest('[data-mf-del]'); if (!d) return;
     const f = d.closest('.mfig'); await put(f.dataset.mk, null).catch(() => {}); fillOne(f);
   });
-  return { fill, svg };
+  return { fill, svg, slug };
 })();

@@ -1,5 +1,5 @@
 /* Service worker: rende il Compendio utilizzabile senza internet */
-const CACHE = 'compendio-bbe6aa20e4';
+const CACHE = 'compendio-a08bb5ce72';
 const FILES = [
 "./",
 "alegreya-latin-500-normal.woff2",
@@ -52,7 +52,7 @@ self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (url.origin !== self.location.origin) return; // modelli e risorse esterne: li gestisce il browser
   e.respondWith(caches.match(e.request, { ignoreSearch: true }).then(r => r || fetch(e.request).then(res => {
-    if (res.ok && /\.(wasm|mjs|js)$/.test(url.pathname)) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); }
+    if (res.ok && !url.pathname.endsWith('elenco.json') && /\.(wasm|mjs|js|json|jpg|jpeg|png|webp)$/.test(url.pathname)) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); }
     return res;
   }).catch(() => caches.match('./index.html'))));
 });
