@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Compendio della Forgia</title>
+
+<link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1B2836">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="fonts.css">
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <div class="brand"><h1>Compendio della Forgia</h1><span>Mostri, magia, oggetti e strumenti per il master</span></div>
+    <nav class="menu" aria-label="Sezioni">
+      <div class="grp"><span class="grp-l">Compendio</span>
+        <a href="#mostri">Mostri</a>
+        <a href="#incantesimi">Incantesimi</a>
+        <a href="#oggetti">Oggetti</a>
+        <a href="#classi">Classi</a>
+        <a href="#razze">Razze</a>
+        <a href="#talenti">Talenti</a>
+      </div>
+      <div class="grp"><span class="grp-l">Generatori</span>
+        <a href="#png">PNG rapido</a>
+        <a href="#estrattore">Estrattore</a>
+        <a href="#nomi">Nomi</a>
+        <a href="#dungeon">Dungeon</a>
+      </div>
+      <div class="grp"><span class="grp-l">Strumenti</span>
+        <a href="#forgia">Forgia</a>
+        <a href="#ordine">Ordine</a>
+      </div>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <p class="loading">Caricamento del compendio…</p>
+</main>
+
+<dialog id="dlg"></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="pwa.js"></script>
+<script src="names.js"></script>
+<script src="dungeon.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

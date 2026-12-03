@@ -1,0 +1,48 @@
+{
+ "name": "Compendio della Forgia",
+ "short_name": "Forgia",
+ "description": "Compendio di D&D 5e con mostri, incantesimi, oggetti, generatori e strumenti per il master",
+ "lang": "it",
+ "start_url": "./index.html",
+ "scope": "./",
+ "display": "standalone",
+ "orientation": "any",
+ "background_color": "#E8EDF2",
+ "theme_color": "#1B2836",
+ "icons": [
+  {
+   "src": "icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  },
+  {
+   "src": "icon-maskable-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ],
+ "shortcuts": [
+  {
+   "name": "Mostri",
+   "url": "./index.html#mostri"
+  },
+  {
+   "name": "PNG rapido",
+   "url": "./index.html#png"
+  },
+  {
+   "name": "Dungeon",
+   "url": "./index.html#dungeon"
+  },
+  {
+   "name": "Forgia",
+   "url": "./index.html#forgia"
+  }
+ ]
+}

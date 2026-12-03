@@ -1,0 +1,442 @@
+/* Generatore ed editor di dungeon */
+'use strict';
+var DUNGEON = (function () {
+  const KEY = 'compendio-dungeon-v1';
+  const JSPDF = 'jspdf.umd.min.js';
+  const INK = '#1B2836', EMPTY = '#F4F1EA', EMPTY_GRID = '#DDD5C4';
+  const TOOLS = [
+    ['stanza', 'Stanza', 'Trascina per disegnare un rettangolo'],
+    ['corridoio', 'Corridoio', 'Trascina da un punto all\'altro: il corridoio fa una curva a L'],
+    ['pennello', 'Pennello', 'Colora una casella alla volta trascinando'],
+    ['gomma', 'Gomma', 'Cancella trascinando'],
+    ['gommarett', 'Cancella area', 'Trascina un rettangolo da svuotare'],
+    ['ricolora', 'Ricolora', 'Tocca una stanza o un corridoio per dargli il colore scelto'],
+    ['contagocce', 'Contagocce', 'Tocca una casella per prenderne il colore'],
+    ['sposta', 'Sposta vista', 'Trascina per scorrere la mappa (utile su telefono)']
+  ];
+  let H, root, cv, ctx, wrap;
+  let maps, cur, tool = 'stanza', color = '#C9B48A', recent = [], size = 1, zoom = 24, numbers = true, gridOn = true;
+  let undo = [], redo = [], drag = null;
+
+  /* ---------- utilità ---------- */
+  const rint = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const uid = () => Math.random().toString(36).slice(2, 9);
+  function hsl2hex(h, s, l) {
+    s /= 100; l /= 100; const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
+    const f = n => Math.round(255 * (l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1))))).toString(16).padStart(2, '0');
+    return '#' + f(0) + f(8) + f(4);
+  }
+  function darker(hex, amt) {
+    const n = parseInt(hex.slice(1), 16); const r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+    const d = x => Math.max(0, Math.round(x * (1 - amt))).toString(16).padStart(2, '0');
+    return '#' + d(r) + d(g) + d(b);
+  }
+  const cellIdx = (x, y) => y * cur.w + x;
+  const get = (x, y) => (x < 0 || y < 0 || x >= cur.w || y >= cur.h) ? '' : cur.cells[cellIdx(x, y)];
+  function put(x, y, v) { if (x >= 0 && y >= 0 && x < cur.w && y < cur.h) cur.cells[cellIdx(x, y)] = v; }
+
+  /* ---------- archivio ---------- */
+  function blank(w, h, name) { return { id: uid(), name: name || 'Nuovo dungeon', w, h, cells: new Array(w * h).fill('') }; }
+  function loadAll() {
+    const s = H.STORE.get(KEY, null);
+    maps = s && Array.isArray(s.maps) && s.maps.length ? s.maps : [];
+    recent = (s && s.recent) || ['#C9B48A', '#A9B8C9', '#B7C9A1', '#D9A6A0', '#8E8E8E', '#E8D9A0'];
+    if (!maps.length) { const m = blank(40, 28, 'Il mio primo dungeon'); generateInto(m, defaultsGen()); maps.push(m); }
+    cur = maps.find(m => m.id === (s && s.cur)) || maps[0];
+  }
+  let saveT;
+  function saveAll() { clearTimeout(saveT); saveT = setTimeout(() => { if (!H.STORE.set(KEY, { maps, cur: cur.id, recent })) H.toast('Non riesco a salvare in questo browser: esporta la mappa in .json per non perderla.'); }, 250); }
+  function snapshot() { undo.push(cur.cells.slice()); if (undo.length > 60) undo.shift(); redo = []; updUndo(); }
+
+  /* ---------- generazione casuale ---------- */
+  function defaultsGen() { return { n: 9, minS: 4, maxS: 9, corrW: 1, loops: 2, roomColor: '#C9B48A', corrColor: '#A9A196', randomColors: false, winding: false }; }
+  function carveCorr(m, x1, y1, x2, y2, w, col, hFirst, set) {
+    const line = (ax, ay, bx, by) => {
+      const dx = Math.sign(bx - ax), dy = Math.sign(by - ay); let x = ax, y = ay;
+      for (;;) {
+        for (let i = 0; i < w; i++) for (let j = 0; j < w; j++) set(x + i, y + j, col);
+        if (x === bx && y === by) break; x += dx; y += dy;
+      }
+    };
+    if (hFirst) { line(x1, y1, x2, y1); line(x2, y1, x2, y2); } else { line(x1, y1, x1, y2); line(x1, y2, x2, y2); }
+  }
+  function generateInto(m, o) {
+    m.cells = new Array(m.w * m.h).fill('');
+    const rooms = [];
+    for (let t = 0; t < 600 && rooms.length < o.n; t++) {
+      const rw = rint(o.minS, o.maxS), rh = rint(o.minS, Math.max(o.minS, o.maxS - 1));
+      if (rw > m.w - 4 || rh > m.h - 4) continue;
+      const x = rint(1, m.w - rw - 2), y = rint(1, m.h - rh - 2);
+      if (rooms.some(r => x < r.x + r.w + 2 && x + rw + 2 > r.x && y < r.y + r.h + 2 && y + rh + 2 > r.y)) continue;
+      rooms.push({ x, y, w: rw, h: rh, cx: x + Math.floor(rw / 2), cy: y + Math.floor(rh / 2) });
+    }
+    const setC = (x, y, col) => { if (x >= 0 && y >= 0 && x < m.w && y < m.h && !m.cells[y * m.w + x]) m.cells[y * m.w + x] = 'c' + col; };
+    // stanze
+    rooms.forEach(r => {
+      const col = o.randomColors ? hsl2hex(rint(0, 359), rint(35, 60), rint(72, 84)) : o.roomColor;
+      for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) m.cells[y * m.w + x] = 's' + col;
+    });
+    // collegamenti: albero minimo più qualche anello
+    if (rooms.length > 1) {
+      const inT = [0], edges = [];
+      const d = (a, b) => Math.abs(a.cx - b.cx) + Math.abs(a.cy - b.cy);
+      while (inT.length < rooms.length) {
+        let best = null;
+        for (const i of inT) rooms.forEach((r, j) => { if (!inT.includes(j)) { const dd = d(rooms[i], r); if (!best || dd < best[2]) best = [i, j, dd]; } });
+        inT.push(best[1]); edges.push(best);
+      }
+      for (let k = 0; k < o.loops; k++) { const a = rint(0, rooms.length - 1), b = rint(0, rooms.length - 1); if (a !== b) edges.push([a, b]); }
+      for (const [a, b] of edges) {
+        const A = rooms[a], B = rooms[b];
+        if (o.winding) {
+          const mx = rint(Math.min(A.cx, B.cx), Math.max(A.cx, B.cx)), my = rint(Math.min(A.cy, B.cy), Math.max(A.cy, B.cy));
+          carveCorr(m, A.cx, A.cy, mx, my, o.corrW, o.corrColor, Math.random() < .5, setC);
+          carveCorr(m, mx, my, B.cx, B.cy, o.corrW, o.corrColor, Math.random() < .5, setC);
+        } else carveCorr(m, A.cx, A.cy, B.cx, B.cy, o.corrW, o.corrColor, Math.random() < .5, setC);
+      }
+    }
+    return rooms.length;
+  }
+
+  /* ---------- numerazione stanze ---------- */
+  function roomLabels(m) {
+    const seen = new Uint8Array(m.w * m.h), out = [];
+    for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) {
+      const i = y * m.w + x; if (seen[i] || !m.cells[i] || m.cells[i][0] !== 's') continue;
+      const cells = [], st = [[x, y]]; seen[i] = 1;
+      while (st.length) {
+        const [cx, cy] = st.pop(); cells.push([cx, cy]);
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const nx = cx + dx, ny = cy + dy, j = ny * m.w + nx;
+          if (nx < 0 || ny < 0 || nx >= m.w || ny >= m.h || seen[j] || !m.cells[j] || m.cells[j][0] !== 's') continue;
+          seen[j] = 1; st.push([nx, ny]);
+        }
+      }
+      if (cells.length < 4) continue;
+      const ax = cells.reduce((s, c) => s + c[0], 0) / cells.length, ay = cells.reduce((s, c) => s + c[1], 0) / cells.length;
+      let best = cells[0], bd = Infinity; for (const c of cells) { const dd = (c[0] - ax) ** 2 + (c[1] - ay) ** 2; if (dd < bd) { bd = dd; best = c; } }
+      out.push({ x: best[0], y: best[1], top: Math.min(...cells.map(c => c[1] * 1000 + c[0])) });
+    }
+    out.sort((a, b) => a.top - b.top); out.forEach((r, i) => { r.n = i + 1; });
+    return out;
+  }
+
+  /* ---------- disegno (schermo ed esportazione) ---------- */
+  function paint(c, m, px, opt) {
+    const W = m.w * px, Hh = m.h * px;
+    c.fillStyle = opt.print ? '#FFFFFF' : EMPTY; c.fillRect(0, 0, W, Hh);
+    if (opt.grid && !opt.print) {
+      c.fillStyle = EMPTY_GRID;
+      for (let y = 0; y <= m.h; y++) for (let x = 0; x <= m.w; x++) c.fillRect(x * px - 1, y * px - 1, 2, 2);
+    }
+    for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) {
+      const v = m.cells[y * m.w + x]; if (!v) continue;
+      c.fillStyle = v.slice(1); c.fillRect(x * px, y * px, px, px);
+    }
+    if (opt.grid) {
+      c.lineWidth = Math.max(1, px / 24); c.strokeStyle = 'rgba(27,40,54,.16)'; c.beginPath();
+      for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) {
+        if (!m.cells[y * m.w + x]) continue;
+        if (x + 1 < m.w && m.cells[y * m.w + x + 1]) { c.moveTo((x + 1) * px, y * px); c.lineTo((x + 1) * px, (y + 1) * px); }
+        if (y + 1 < m.h && m.cells[(y + 1) * m.w + x]) { c.moveTo(x * px, (y + 1) * px); c.lineTo((x + 1) * px, (y + 1) * px); }
+      }
+      c.stroke();
+    }
+    // muri: ogni lato tra pavimento e vuoto
+    c.lineWidth = Math.max(2, px / 7); c.strokeStyle = INK; c.lineCap = 'square'; c.beginPath();
+    for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) {
+      if (!m.cells[y * m.w + x]) continue;
+      const e = (xx, yy) => xx < 0 || yy < 0 || xx >= m.w || yy >= m.h || !m.cells[yy * m.w + xx];
+      if (e(x, y - 1)) { c.moveTo(x * px, y * px); c.lineTo((x + 1) * px, y * px); }
+      if (e(x, y + 1)) { c.moveTo(x * px, (y + 1) * px); c.lineTo((x + 1) * px, (y + 1) * px); }
+      if (e(x - 1, y)) { c.moveTo(x * px, y * px); c.lineTo(x * px, (y + 1) * px); }
+      if (e(x + 1, y)) { c.moveTo((x + 1) * px, y * px); c.lineTo((x + 1) * px, (y + 1) * px); }
+    }
+    c.stroke();
+    if (opt.numbers) {
+      for (const r of roomLabels(m)) {
+        const cx = (r.x + .5) * px, cy = (r.y + .5) * px, rad = px * .42;
+        c.fillStyle = '#FFFFFF'; c.strokeStyle = INK; c.lineWidth = Math.max(1.5, px / 16);
+        c.beginPath(); c.arc(cx, cy, rad, 0, Math.PI * 2); c.fill(); c.stroke();
+        c.fillStyle = INK; c.font = `700 ${Math.round(px * (r.n > 9 ? .42 : .5))}px "Alegreya Sans", system-ui, sans-serif`;
+        c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(r.n), cx, cy + px * .02);
+      }
+    }
+  }
+  function draw() {
+    const dpr = window.devicePixelRatio || 1;
+    const W = cur.w * zoom, Hh = cur.h * zoom;
+    if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(Hh * dpr)) {
+      cv.width = Math.round(W * dpr); cv.height = Math.round(Hh * dpr); cv.style.width = W + 'px'; cv.style.height = Hh + 'px';
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    paint(ctx, cur, zoom, { grid: gridOn, numbers });
+    // anteprima del gesto in corso
+    if (drag && drag.preview) {
+      ctx.fillStyle = drag.erase ? 'rgba(168,35,27,.35)' : color + 'B0';
+      ctx.strokeStyle = drag.erase ? '#A8231B' : INK; ctx.lineWidth = 2; ctx.setLineDash([5, 4]);
+      for (const [x, y] of drag.preview) ctx.fillRect(x * zoom, y * zoom, zoom, zoom);
+      if (drag.rect) { const r = drag.rect; ctx.strokeRect(r.x * zoom + 1, r.y * zoom + 1, r.w * zoom - 2, r.h * zoom - 2); }
+      ctx.setLineDash([]);
+    }
+  }
+
+  /* ---------- gesti ---------- */
+  function cellAt(e) {
+    const r = cv.getBoundingClientRect();
+    return [clamp(Math.floor((e.clientX - r.left) / zoom), 0, cur.w - 1), clamp(Math.floor((e.clientY - r.top) / zoom), 0, cur.h - 1)];
+  }
+  const rectOf = (a, b) => ({ x: Math.min(a[0], b[0]), y: Math.min(a[1], b[1]), w: Math.abs(a[0] - b[0]) + 1, h: Math.abs(a[1] - b[1]) + 1 });
+  function rectCells(r) { const o = []; for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) o.push([x, y]); return o; }
+  function corrCells(a, b, w) {
+    const o = [], set = (x, y) => { if (x < cur.w && y < cur.h) o.push([x, y]); };
+    const hFirst = Math.abs(b[0] - a[0]) >= Math.abs(b[1] - a[1]);
+    carveCorr(cur, a[0], a[1], b[0], b[1], w, '', hFirst, set);
+    return o;
+  }
+  function brush(x, y, v) { for (let i = 0; i < size; i++) for (let j = 0; j < size; j++) put(x + i, y + j, v); }
+  function flood(x, y, v) {
+    const target = get(x, y); if (!target) return false;
+    const kind = target[0], st = [[x, y]], seen = new Set();
+    while (st.length) {
+      const [cx, cy] = st.pop(); const k = cy * cur.w + cx; if (seen.has(k)) continue; seen.add(k);
+      if (get(cx, cy) !== target) continue; put(cx, cy, kind + v);
+      st.push([cx + 1, cy], [cx - 1, cy], [cx, cy + 1], [cx, cy - 1]);
+    }
+    return true;
+  }
+  function onDown(e) {
+    if (tool === 'sposta') return;
+    e.preventDefault(); cv.setPointerCapture(e.pointerId);
+    const p = cellAt(e);
+    if (tool === 'contagocce') { const v = get(p[0], p[1]); if (v) setColor(v.slice(1)); else H.toast('Casella vuota: nessun colore da prendere.'); return; }
+    if (tool === 'ricolora') { const v = get(p[0], p[1]); if (!v) { H.toast('Tocca una stanza o un corridoio.'); return; } if (v.slice(1).toLowerCase() === color.toLowerCase()) return; snapshot(); flood(p[0], p[1], color); useColor(); commit(); return; }
+    drag = { start: p, last: p };
+    if (tool === 'pennello' || tool === 'gomma') { snapshot(); brush(p[0], p[1], tool === 'gomma' ? '' : 's' + color); draw(); }
+    else onMove(e);
+  }
+  function onMove(e) {
+    if (!drag) return;
+    const p = cellAt(e);
+    if (tool === 'pennello' || tool === 'gomma') {
+      // riempi i salti quando il dito si muove veloce
+      const [x0, y0] = drag.last, n = Math.max(Math.abs(p[0] - x0), Math.abs(p[1] - y0));
+      for (let i = 1; i <= n; i++) brush(Math.round(x0 + (p[0] - x0) * i / n), Math.round(y0 + (p[1] - y0) * i / n), tool === 'gomma' ? '' : 's' + color);
+      drag.last = p; draw(); return;
+    }
+    if (tool === 'stanza' || tool === 'gommarett') { drag.rect = rectOf(drag.start, p); drag.preview = rectCells(drag.rect); drag.erase = tool === 'gommarett'; }
+    if (tool === 'corridoio') { drag.rect = null; drag.preview = corrCells(drag.start, p, size); }
+    drag.last = p; draw();
+  }
+  function onUp() {
+    if (!drag) return;
+    if (tool === 'pennello' || tool === 'gomma') { if (tool === 'pennello') useColor(); drag = null; commit(); return; }
+    if (drag.preview && drag.preview.length) {
+      snapshot();
+      if (tool === 'stanza') drag.preview.forEach(([x, y]) => put(x, y, 's' + color));
+      if (tool === 'gommarett') drag.preview.forEach(([x, y]) => put(x, y, ''));
+      if (tool === 'corridoio') drag.preview.forEach(([x, y]) => { const v = get(x, y); if (!v || v[0] === 'c') put(x, y, 'c' + color); });
+      if (tool !== 'gommarett') useColor();
+    }
+    drag = null; commit();
+  }
+  function commit() { draw(); saveAll(); }
+
+  /* ---------- colori ---------- */
+  function setColor(c) { color = c; const i = root.querySelector('#dg-color'); if (i) i.value = c; renderRecent(); }
+  function useColor() { recent = [color].concat(recent.filter(c => c.toLowerCase() !== color.toLowerCase())).slice(0, 12); renderRecent(); }
+  function renderRecent() {
+    const box = root.querySelector('#dg-recent'); if (!box) return;
+    box.innerHTML = recent.map(c => `<button class="sw${c.toLowerCase() === color.toLowerCase() ? ' on' : ''}" data-sw="${c}" aria-label="Colore ${c}" title="${c}"><svg viewBox="0 0 10 10" aria-hidden="true"><rect width="10" height="10" fill="${c}"/></svg></button>`).join('');
+  }
+
+  /* ---------- interfaccia ---------- */
+  function updUndo() { const u = root.querySelector('[data-a=undo]'), r = root.querySelector('[data-a=redo]'); if (u) u.disabled = !undo.length; if (r) r.disabled = !redo.length; }
+  function mapList() {
+    const sel = root.querySelector('#dg-maps');
+    sel.innerHTML = maps.map(m => `<option value="${m.id}" ${m.id === cur.id ? 'selected' : ''}>${H.esc(m.name)} (${m.w}×${m.h})</option>`).join('');
+    root.querySelector('#dg-name').value = cur.name;
+  }
+  function switchTo(m) { cur = m; undo = []; redo = []; updUndo(); mapList(); draw(); saveAll(); }
+
+  function mount(el, helpers) {
+    H = helpers; root = el; loadAll();
+    const g = defaultsGen();
+    el.innerHTML = `<div class="view-head"><h2>Generatore di dungeon</h2><p>Disegna stanze e corridoi su una griglia, oppure parti da una base casuale e modificala come vuoi. Esporta in PDF A4 da stampare o in PNG.</p></div>
+    <div class="dg">
+      <div class="dg-side">
+        <section class="panel"><h3>Mappa</h3>
+          <label class="f">Dungeon salvati<select id="dg-maps"></select></label>
+          <label class="f">Nome<input type="text" id="dg-name" maxlength="80"></label>
+          <div class="btnrow"><button class="btn small" data-a="new">Nuova vuota</button><button class="btn small" data-a="dup">Duplica</button><button class="btn small" data-a="del">Elimina</button></div>
+          <details class="more"><summary><span>Dimensioni della nuova mappa</span></summary>
+            <div class="two"><label class="f">Larghezza<input type="number" id="dg-w" min="10" max="100" value="${cur.w}"></label><label class="f">Altezza<input type="number" id="dg-h" min="10" max="100" value="${cur.h}"></label></div>
+            <p class="hint">Valgono per «Nuova vuota» e per la base casuale. Una casella equivale a 1,5 m.</p></details>
+        </section>
+        <section class="panel"><h3>Base casuale</h3>
+          <div class="two"><label class="f">Stanze<input type="number" id="dg-n" min="1" max="40" value="${g.n}"></label>
+          <label class="f">Anelli extra<input type="number" id="dg-loops" min="0" max="10" value="${g.loops}"></label></div>
+          <div class="two"><label class="f">Lato minimo<input type="number" id="dg-min" min="2" max="20" value="${g.minS}"></label>
+          <label class="f">Lato massimo<input type="number" id="dg-max" min="2" max="30" value="${g.maxS}"></label></div>
+          <div class="two"><label class="f">Larghezza corridoi<select id="dg-cw"><option value="1">1 casella</option><option value="2">2 caselle</option><option value="3">3 caselle</option></select></label>
+          <label class="f">Colore corridoi<input type="color" id="dg-cc" value="${g.corrColor}"></label></div>
+          <label class="f">Colore stanze<input type="color" id="dg-rc" value="${g.roomColor}"></label>
+          <label class="chk"><input type="checkbox" id="dg-rand"> Un colore casuale per ogni stanza</label>
+          <label class="chk"><input type="checkbox" id="dg-wind"> Corridoi tortuosi</label>
+          <button class="btn primary" data-a="gen">Genera base casuale</button>
+          <p class="hint">Sostituisce la mappa aperta. Puoi sempre tornare indietro con «Annulla».</p>
+        </section>
+        <section class="panel"><h3>Esporta</h3>
+          <label class="chk"><input type="checkbox" id="dg-eg" checked> Griglia sul pavimento</label>
+          <label class="chk"><input type="checkbox" id="dg-en" checked> Numeri delle stanze</label>
+          <div class="btnrow"><button class="btn primary" data-a="pdf">PDF da stampare</button><button class="btn" data-a="png">Immagine PNG</button></div>
+          <div class="btnrow"><button class="btn small" data-a="json">Salva file .json</button><label class="btn small" for="dg-file">Apri file .json</label><input type="file" id="dg-file" accept=".json,application/json" hidden></div>
+          <p class="hint" id="dg-dlnote">Il file .json conserva la mappa per riaprirla e modificarla.</p>
+        </section>
+      </div>
+      <div class="dg-main panel">
+        <div class="dg-tools" role="toolbar" aria-label="Strumenti">${TOOLS.map(([k, l, t]) => `<button class="tool-b" data-t="${k}" aria-pressed="${k === tool}" title="${t}">${l}</button>`).join('')}</div>
+        <div class="dg-bar">
+          <label class="f dg-col">Colore<input type="color" id="dg-color" value="${color}"></label>
+          <div class="dg-recent" id="dg-recent" aria-label="Colori usati di recente"></div>
+          <label class="f">Spessore<select id="dg-size"><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></label>
+          <label class="f">Zoom<input type="range" id="dg-zoom" min="10" max="44" value="${zoom}"></label>
+          <label class="chk"><input type="checkbox" id="dg-grid" checked> Griglia</label>
+          <label class="chk"><input type="checkbox" id="dg-num" checked> Numeri</label>
+          <span class="btnrow"><button class="btn small" data-a="undo">Annulla</button><button class="btn small" data-a="redo">Ripeti</button><button class="btn small" data-a="clear">Svuota</button></span>
+        </div>
+        <p class="hint" id="dg-tip"></p>
+        <div class="dg-wrap" id="dg-wrap"><canvas id="dg-cv" aria-label="Mappa del dungeon"></canvas></div>
+      </div>
+    </div>`;
+    cv = el.querySelector('#dg-cv'); ctx = cv.getContext('2d'); wrap = el.querySelector('#dg-wrap');
+    const tip = () => { el.querySelector('#dg-tip').textContent = TOOLS.find(t => t[0] === tool)[2] + '.'; wrap.classList.toggle('pan', tool === 'sposta'); };
+    tip(); mapList(); renderRecent(); updUndo(); draw();
+
+    cv.addEventListener('pointerdown', onDown);
+    cv.addEventListener('pointermove', onMove);
+    cv.addEventListener('pointerup', onUp);
+    cv.addEventListener('pointercancel', () => { drag = null; draw(); });
+
+    el.addEventListener('input', e => {
+      const t = e.target;
+      if (t.id === 'dg-color') { color = t.value; renderRecent(); }
+      else if (t.id === 'dg-zoom') { zoom = +t.value; draw(); }
+      else if (t.id === 'dg-name') { cur.name = t.value.trim() || 'Senza nome'; const o = el.querySelector(`#dg-maps option[value="${cur.id}"]`); if (o) o.textContent = `${cur.name} (${cur.w}×${cur.h})`; saveAll(); }
+    });
+    el.addEventListener('change', e => {
+      const t = e.target;
+      if (t.id === 'dg-color') useColor();
+      else if (t.id === 'dg-size') size = +t.value;
+      else if (t.id === 'dg-grid') { gridOn = t.checked; draw(); }
+      else if (t.id === 'dg-num') { numbers = t.checked; draw(); }
+      else if (t.id === 'dg-maps') switchTo(maps.find(m => m.id === t.value));
+      else if (t.id === 'dg-file') importJson(t.files[0]).finally(() => { t.value = ''; });
+    });
+    el.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.t) { tool = b.dataset.t; el.querySelectorAll('[data-t]').forEach(x => x.setAttribute('aria-pressed', x.dataset.t === tool)); tip(); return; }
+      if (b.dataset.sw) { setColor(b.dataset.sw); return; }
+      const a = b.dataset.a; if (!a) return;
+      const dims = () => [clamp(+el.querySelector('#dg-w').value || 40, 10, 100), clamp(+el.querySelector('#dg-h').value || 28, 10, 100)];
+      if (a === 'undo' && undo.length) { redo.push(cur.cells); cur.cells = undo.pop(); updUndo(); commit(); }
+      else if (a === 'redo' && redo.length) { undo.push(cur.cells); cur.cells = redo.pop(); updUndo(); commit(); }
+      else if (a === 'clear') { snapshot(); cur.cells = new Array(cur.w * cur.h).fill(''); commit(); H.toast('Mappa svuotata. «Annulla» la riporta indietro.'); }
+      else if (a === 'new') { const [w, h] = dims(); const m = blank(w, h, 'Dungeon ' + (maps.length + 1)); maps.unshift(m); switchTo(m); }
+      else if (a === 'dup') { const m = JSON.parse(JSON.stringify(cur)); m.id = uid(); m.name = cur.name + ' (copia)'; maps.unshift(m); switchTo(m); }
+      else if (a === 'del') {
+        if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Conferma eliminazione'; setTimeout(() => { b.dataset.sure = ''; b.textContent = 'Elimina'; }, 3000); return; }
+        maps = maps.filter(m => m.id !== cur.id); if (!maps.length) maps.push(blank(40, 28, 'Nuovo dungeon')); b.dataset.sure = ''; b.textContent = 'Elimina'; switchTo(maps[0]);
+      }
+      else if (a === 'gen') {
+        const [w, h] = dims(); const v = id => +el.querySelector(id).value;
+        const o = { n: clamp(v('#dg-n'), 1, 40), loops: clamp(v('#dg-loops'), 0, 10), minS: clamp(v('#dg-min'), 2, 20), maxS: clamp(v('#dg-max'), 2, 30), corrW: v('#dg-cw'), corrColor: el.querySelector('#dg-cc').value, roomColor: el.querySelector('#dg-rc').value, randomColors: el.querySelector('#dg-rand').checked, winding: el.querySelector('#dg-wind').checked };
+        if (o.maxS < o.minS) o.maxS = o.minS;
+        snapshot();
+        if (w !== cur.w || h !== cur.h) { undo.pop(); undo = []; redo = []; cur.w = w; cur.h = h; mapList(); }
+        const made = generateInto(cur, o); updUndo(); commit();
+        H.toast(made < o.n ? `Entrano solo ${made} stanze su ${o.n}: allarga la mappa o riduci le stanze.` : `Base con ${made} stanze pronta: ora puoi modificarla.`);
+      }
+      else if (a === 'pdf') exportPdf(b);
+      else if (a === 'png') exportPng();
+      else if (a === 'json') save(fileBase() + '.json', JSON.stringify({ tipo: 'dungeon-compendio', versione: 1, name: cur.name, w: cur.w, h: cur.h, cells: cur.cells }));
+    });
+    // le scorciatoie da tastiera valgono solo in questa vista
+    document.addEventListener('keydown', e => {
+      if (el.hidden || /input|select|textarea/i.test((e.target.tagName || ''))) return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); el.querySelector(e.shiftKey ? '[data-a=redo]' : '[data-a=undo]').click(); }
+    });
+    // il salvataggio dei file può non essere disponibile
+    H.downloads().then(d => { if (!d) el.querySelector('#dg-dlnote').textContent = 'Qui il salvataggio dei file non è disponibile: PDF e PNG si aprono come immagine da tenere premuta e salvare.'; });
+  }
+
+  /* ---------- esportazione ---------- */
+  const fileBase = () => (cur.name || 'dungeon').replace(/[\\/:*?"<>|]+/g, '').trim().slice(0, 80) || 'dungeon';
+  const exportOpts = () => ({ grid: root.querySelector('#dg-eg').checked, numbers: root.querySelector('#dg-en').checked, print: true });
+  function renderCanvas(px) {
+    const c = document.createElement('canvas'); c.width = cur.w * px; c.height = cur.h * px;
+    paint(c.getContext('2d'), cur, px, exportOpts()); return c;
+  }
+  async function save(name, data) {
+    const d = await H.downloads();
+    if (!d) return false;
+    try { await d.save({ filename: name, data }); H.toast('File pronto'); return true; }
+    catch (err) {
+      const code = err && err.code;
+      if (code === 'declined') H.toast('Salvataggio annullato.');
+      else if (code === 'rate_limited') H.toast('Un salvataggio è già in attesa: riprova tra poco.');
+      else if (code === 'host_unavailable') H.toast('Questa app non può salvare file: apri il compendio da un browser.');
+      else H.toast('Non riesco a salvare il file qui.');
+      return true;
+    }
+  }
+  function showImage(c, what) {
+    c.toBlob(b => {
+      const url = URL.createObjectURL(b);
+      H.openDlg(what, `<p class="hint">Tieni premuto sull'immagine (o tasto destro) per salvarla, poi stampala.</p><img class="dg-img" src="${url}" alt="Mappa ${H.esc(cur.name)}">`);
+    }, 'image/png');
+  }
+  function exportPng() {
+    const c = renderCanvas(48);
+    c.toBlob(async b => { if (!(await save(fileBase() + '.png', b))) showImage(c, 'Immagine della mappa'); }, 'image/png');
+  }
+  function loadScript(src) {
+    return new Promise((res, rej) => { if (window.jspdf) return res(); const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
+  }
+  async function exportPdf(btn) {
+    btn.disabled = true; const old = btn.textContent; btn.textContent = 'Preparo il PDF…';
+    try {
+      await loadScript(JSPDF);
+      const land = cur.w >= cur.h;
+      const pdf = new window.jspdf.jsPDF({ orientation: land ? 'landscape' : 'portrait', unit: 'mm', format: 'a4' });
+      const PW = land ? 297 : 210, PH = land ? 210 : 297, M = 12, top = 22, bottom = 12;
+      const aw = PW - M * 2, ah = PH - top - bottom;
+      const cellMm = Math.min(aw / cur.w, ah / cur.h);
+      const px = clamp(Math.round(cellMm * 12), 16, 60);
+      const c = renderCanvas(px);
+      const w = cur.w * cellMm, h = cur.h * cellMm, x = (PW - w) / 2, y = top + (ah - h) / 2;
+      pdf.setFont('times', 'bold'); pdf.setFontSize(18); pdf.text(cur.name || 'Dungeon', M, 14);
+      pdf.setFont('helvetica', 'normal'); pdf.setFontSize(9); pdf.setTextColor(90);
+      pdf.text(`${cur.w} × ${cur.h} caselle · 1 casella = 1,5 m · lato casella in stampa ${cellMm.toFixed(1).replace('.', ',')} mm`, PW - M, 14, { align: 'right' });
+      pdf.addImage(c.toDataURL('image/png'), 'PNG', x, y, w, h);
+      const blob = pdf.output('blob');
+      if (!(await save(fileBase() + '.pdf', blob))) showImage(c, 'Mappa da stampare');
+    } catch (e) {
+      H.toast('Non riesco a creare il PDF qui: ti mostro l\'immagine da salvare.'); showImage(renderCanvas(40), 'Mappa da stampare');
+    } finally { btn.disabled = false; btn.textContent = old; }
+  }
+  async function importJson(file) {
+    if (!file) return;
+    try {
+      const o = JSON.parse(await file.text());
+      const w = +o.w, h = +o.h;
+      if (!Array.isArray(o.cells) || !(w >= 5 && w <= 150 && h >= 5 && h <= 150) || o.cells.length !== w * h) throw new Error('formato');
+      const cells = o.cells.map(v => (typeof v === 'string' && /^[sc]#[0-9a-f]{6}$/i.test(v)) ? v : '');
+      const m = { id: uid(), name: String(o.name || file.name.replace(/\.json$/i, '')).slice(0, 80), w, h, cells };
+      maps.unshift(m); switchTo(m); H.toast(`«${m.name}» aperto`);
+    } catch (e) { H.toast('Questo file non è una mappa del compendio.'); }
+  }
+
+  return { mount, refresh: () => { if (cur) draw(); } };
+})();

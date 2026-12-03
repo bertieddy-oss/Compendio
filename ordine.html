@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ordine dei personaggi</title>
+
+<style>
+:root {
+  --bg: #E6ECE8;
+  --surface: #F5F8F6;
+  --ink: #14231F;
+  --muted: #56685F;
+  --line: #C3D0C9;
+  --lamp: #B9770E;
+  --lamp-soft: #F6E2B8;
+  --lamp-ink: #2A1A00;
+  --danger: #A33A2A;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12241F;
+    --surface: #1A322C;
+    --ink: #E6EFEA;
+    --muted: #93A89E;
+    --line: #2C4A42;
+    --lamp: #F2B544;
+    --lamp-soft: #3D3215;
+    --lamp-ink: #1E1400;
+    --danger: #E07A66;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #12241F; --surface: #1A322C; --ink: #E6EFEA; --muted: #93A89E;
+  --line: #2C4A42; --lamp: #F2B544; --lamp-soft: #3D3215; --lamp-ink: #1E1400;
+  --danger: #E07A66; color-scheme: dark;
+}
+:root {
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+*, *::before, *::after { box-sizing: inherit; }
+html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: "Alegreya Sans", "Segoe UI", system-ui, sans-serif;
+  font-size: 17px;
+  line-height: 1.45;
+}
+.wrap { max-width: 720px; margin: 0 auto; padding: 24px 18px 140px; }
+h1 {
+  font-family: "Alegreya", Georgia, serif;
+  font-weight: 800;
+  font-size: clamp(2rem, 7vw, 2.8rem);
+  line-height: 1.05;
+  margin: 8px 0 4px;
+}
+.sub { color: var(--muted); margin: 0 0 24px; }
+h2 {
+  font-family: "Alegreya", Georgia, serif;
+  font-weight: 700;
+  font-size: 1.3rem;
+  margin: 0 0 10px;
+}
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 16px;
+  margin-bottom: 18px;
+}
+.addrow { display: flex; gap: 8px; flex-wrap: wrap; }
+input[type="text"], input[type="number"] {
+  font: inherit;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px 12px;
+  min-width: 0;
+}
+input:focus-visible, button:focus-visible { outline: 3px solid var(--lamp); outline-offset: 2px; }
+.in-name { flex: 1 1 180px; }
+.in-val { width: 90px; flex: 0 0 90px; }
+button {
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink);
+  padding: 10px 14px;
+}
+button:hover { border-color: var(--muted); }
+.btn-main { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.btn-main:hover { opacity: .9; }
+.check { display: flex; align-items: center; gap: 8px; margin-top: 10px; color: var(--muted); font-size: .95rem; }
+.check input { width: 18px; height: 18px; accent-color: var(--lamp); }
+
+.saved { display: flex; flex-direction: column; gap: 6px; }
+.saved-row { display: flex; align-items: center; gap: 8px; }
+.saved-row .nm { flex: 1; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.saved-row .in-val { width: 72px; flex-basis: 72px; padding: 7px 8px; }
+.saved-row button { padding: 7px 11px; }
+.x {
+  background: transparent; border-color: transparent; color: var(--muted);
+  font-size: 1.2rem; line-height: 1; padding: 6px 10px;
+}
+.x:hover { color: var(--danger); border-color: transparent; }
+.empty { color: var(--muted); margin: 4px 0; }
+
+.listhead { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.round { color: var(--muted); font-size: .95rem; }
+.order { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.item {
+  display: grid;
+  grid-template-columns: 72px 1fr auto auto;
+  grid-template-areas: "val nm dmg x";
+  align-items: center;
+  gap: 10px;
+  padding: 10px 8px 10px 6px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  transition: background .25s, border-color .25s, box-shadow .25s;
+  cursor: pointer;
+}
+.item .val {
+  grid-area: val;
+  width: 100%;
+  font-family: "Alegreya", Georgia, serif;
+  font-weight: 800;
+  font-size: 1.5rem;
+  text-align: center;
+  color: var(--muted);
+  background: transparent;
+  border: 1px dashed transparent;
+  padding: 4px 2px;
+  -moz-appearance: textfield;
+}
+.item .val::-webkit-inner-spin-button, .item .val::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.item .val:hover, .item .val:focus { border-color: var(--line); background: var(--surface); }
+.item .nm { grid-area: nm; font-size: 1.1rem; font-weight: 500; overflow-wrap: anywhere; }
+.item .x { grid-area: x; }
+.dmg { grid-area: dmg; display: flex; align-items: center; gap: 4px; }
+.dmg-lbl { color: var(--muted); font-size: .85rem; margin-right: 2px; }
+.dmg input { width: 64px; padding: 6px 6px; text-align: center; font-weight: 700; }
+.dmg button { padding: 6px 10px; line-height: 1; }
+.dmg.hit input { color: var(--danger); border-color: var(--danger); }
+@media (max-width: 520px) {
+  .item { grid-template-columns: 64px 1fr auto; grid-template-areas: "val nm x" "val dmg x"; row-gap: 6px; }
+}
+.item.active {
+  background: var(--lamp-soft);
+  border-color: var(--lamp);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--lamp) 35%, transparent), 0 0 24px color-mix(in srgb, var(--lamp) 40%, transparent);
+}
+.item.active .val { color: var(--lamp); }
+.item.active .nm { font-weight: 700; }
+
+.bar {
+  position: fixed; left: 0; right: 0; bottom: 0;
+  padding: 12px 18px calc(12px + env(safe-area-inset-bottom, 0px));
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border-top: 1px solid var(--line);
+}
+.bar-in { max-width: 720px; margin: 0 auto; display: flex; gap: 10px; align-items: center; }
+.btn-next {
+  flex: 1;
+  background: var(--lamp); color: var(--lamp-ink); border-color: var(--lamp);
+  font-size: 1.15rem; padding: 14px;
+}
+.btn-next:disabled { opacity: .4; cursor: default; }
+.hint { color: var(--muted); font-size: .85rem; margin-top: 8px; }
+@media (prefers-reduced-motion: reduce) { .item { transition: none; } }
+</style>
+<link rel="stylesheet" href="fonts.css">
+</head>
+<body>
+<main class="wrap">
+  <h1>Ordine dei personaggi</h1>
+  <p class="sub">Valore più alto in cima. Il personaggio illuminato è quello di turno.</p>
+
+  <section class="panel">
+    <h2>Aggiungi un personaggio</h2>
+    <form class="addrow" id="addForm" autocomplete="off">
+      <input class="in-name" id="name" type="text" placeholder="Nome" required>
+      <input class="in-val" id="value" type="number" placeholder="Valore" required step="any">
+      <button class="btn-main" type="submit">Aggiungi</button>
+    </form>
+    <label class="check"><input type="checkbox" id="alsoSave"> Salva anche tra i personaggi salvati</label>
+  </section>
+
+  <section class="panel">
+    <h2>Personaggi salvati</h2>
+    <div class="saved" id="saved"></div>
+  </section>
+
+  <section class="panel">
+    <div class="listhead">
+      <h2>Lista</h2>
+      <span class="round" id="round"></span>
+    </div>
+    <ol class="order" id="order"></ol>
+    <div class="addrow" id="listTools"></div>
+  </section>
+  <p class="hint">Scorciatoia: barra spaziatrice o freccia giù per passare al prossimo. Tocca un personaggio per illuminarlo direttamente. Tocca il numero a sinistra per cambiarne la priorità.</p>
+</main>
+
+<div class="bar">
+  <div class="bar-in">
+    <button class="btn-next" id="next" type="button">Prossimo</button>
+    <button id="clear" type="button">Svuota lista</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  const KEY = "ordine-personaggi-v1";
+  let state = { list: [], saved: [], activeId: null, round: 1, seq: 0 };
+
+  function load() {
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (raw) {
+        const s = JSON.parse(raw);
+        state = Object.assign(state, s);
+      }
+    } catch (e) {}
+  }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+  }
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+
+  // Valore alto in cima; a parità di valore, chi è entrato prima resta sopra
+  function sortList() {
+    state.list.sort((a, b) => b.value - a.value || a.order - b.order);
+  }
+
+  function uniqueName(base) {
+    const names = new Set(state.list.map(c => c.name));
+    if (!names.has(base)) return base;
+    let n = 2;
+    while (names.has(base + " " + n)) n++;
+    return base + " " + n;
+  }
+
+  function addToList(name, value) {
+    const c = { id: uid(), name: uniqueName(name), value: value, damage: 0, order: state.seq++ };
+    state.list.push(c);
+    sortList();
+    if (!state.activeId) state.activeId = state.list[0].id;
+    save(); render();
+  }
+
+  function removeFromList(id) {
+    const idx = state.list.findIndex(c => c.id === id);
+    if (idx < 0) return;
+    if (state.activeId === id) {
+      if (state.list.length === 1) state.activeId = null;
+      else state.activeId = state.list[(idx + 1) % state.list.length].id;
+    }
+    state.list.splice(idx, 1);
+    save(); render();
+  }
+
+  function next() {
+    if (!state.list.length) return;
+    const idx = state.list.findIndex(c => c.id === state.activeId);
+    const nextIdx = idx + 1 >= state.list.length ? 0 : idx + 1;
+    if (idx >= 0 && nextIdx === 0) state.round++;
+    state.activeId = state.list[nextIdx].id;
+    save(); render();
+    const el = document.querySelector('.item.active');
+    if (el) el.scrollIntoView({ block: "nearest", behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? "auto" : "smooth" });
+  }
+
+  function saveCharacter(name, value) {
+    const existing = state.saved.find(s => s.name.toLowerCase() === name.toLowerCase());
+    if (existing) existing.value = value;
+    else state.saved.push({ id: uid(), name: name, value: value });
+    state.saved.sort((a, b) => a.name.localeCompare(b.name, "it"));
+    save(); render();
+  }
+
+  function el(tag, cls, text) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+
+  function fmt(v) { return Number.isInteger(v) ? String(v) : String(Math.round(v * 100) / 100); }
+
+  function render() {
+    // Personaggi salvati
+    const sv = document.getElementById("saved");
+    sv.replaceChildren();
+    if (!state.saved.length) {
+      sv.append(el("p", "empty", "Nessun personaggio salvato. Spunta la casella sopra quando ne aggiungi uno per riusarlo dopo."));
+    }
+    state.saved.forEach(s => {
+      const row = el("div", "saved-row");
+      const nm = el("span", "nm", s.name);
+      const inp = el("input", "in-val");
+      inp.type = "number"; inp.step = "any"; inp.value = s.value;
+      inp.setAttribute("aria-label", "Valore per " + s.name);
+      const add = el("button", "", "Aggiungi");
+      add.type = "button";
+      const doAdd = () => {
+        const v = parseFloat(inp.value);
+        if (isNaN(v)) { inp.focus(); return; }
+        s.value = v;
+        addToList(s.name, v);
+      };
+      add.addEventListener("click", doAdd);
+      inp.addEventListener("keydown", e => { if (e.key === "Enter") doAdd(); });
+      const del = el("button", "x", "×");
+      del.type = "button";
+      del.setAttribute("aria-label", "Elimina " + s.name + " dai salvati");
+      del.addEventListener("click", () => {
+        state.saved = state.saved.filter(x => x.id !== s.id);
+        save(); render();
+      });
+      row.append(nm, inp, add, del);
+      sv.append(row);
+    });
+
+    // Lista ordinata
+    const ol = document.getElementById("order");
+    ol.replaceChildren();
+    if (state.activeId && !state.list.some(c => c.id === state.activeId)) {
+      state.activeId = state.list.length ? state.list[0].id : null;
+    }
+    if (!state.list.length) {
+      ol.append(el("li", "empty", "La lista è vuota. Aggiungi un personaggio o scegline uno tra i salvati."));
+    }
+    state.list.forEach(c => {
+      const li = el("li", "item" + (c.id === state.activeId ? " active" : ""));
+      li.setAttribute("aria-current", c.id === state.activeId ? "true" : "false");
+      // Priorità modificabile: al cambio la lista si riordina, la luce resta sullo stesso personaggio
+      const val = el("input", "val");
+      val.type = "number"; val.step = "any"; val.value = fmt(c.value);
+      val.setAttribute("aria-label", "Priorità di " + c.name);
+      val.title = "Modifica la priorità";
+      const commitVal = () => {
+        const v = parseFloat(val.value);
+        if (isNaN(v)) { val.value = fmt(c.value); return; }
+        if (v === c.value) return;
+        c.value = v;
+        sortList(); save(); render();
+      };
+      val.addEventListener("change", commitVal);
+      val.addEventListener("keydown", e => { if (e.key === "Enter") val.blur(); });
+      val.addEventListener("click", e => e.stopPropagation());
+
+      // Danni subiti
+      if (typeof c.damage !== "number") c.damage = 0;
+      const dmg = el("div", "dmg" + (c.damage > 0 ? " hit" : ""));
+      dmg.addEventListener("click", e => e.stopPropagation());
+      const dIn = el("input");
+      dIn.type = "number"; dIn.step = "any"; dIn.value = fmt(c.damage);
+      dIn.setAttribute("aria-label", "Danni subiti da " + c.name);
+      const setDmg = v => {
+        c.damage = v;
+        dIn.value = fmt(v);
+        dmg.classList.toggle("hit", v > 0);
+        save();
+      };
+      dIn.addEventListener("change", () => {
+        const v = parseFloat(dIn.value);
+        setDmg(isNaN(v) ? 0 : v);
+      });
+      dIn.addEventListener("keydown", e => { if (e.key === "Enter") dIn.blur(); });
+      const minus = el("button", "", "−");
+      minus.type = "button";
+      minus.setAttribute("aria-label", "Togli 1 danno a " + c.name);
+      minus.addEventListener("click", () => setDmg(c.damage - 1));
+      const plus = el("button", "", "+");
+      plus.type = "button";
+      plus.setAttribute("aria-label", "Aggiungi 1 danno a " + c.name);
+      plus.addEventListener("click", () => setDmg(c.damage + 1));
+      dmg.append(el("span", "dmg-lbl", "Danni"), minus, dIn, plus);
+
+      li.append(val, el("span", "nm", c.name), dmg);
+      const del = el("button", "x", "×");
+      del.type = "button";
+      del.setAttribute("aria-label", "Togli " + c.name + " dalla lista");
+      del.addEventListener("click", e => { e.stopPropagation(); removeFromList(c.id); });
+      li.append(del);
+      li.addEventListener("click", () => { state.activeId = c.id; save(); render(); });
+      ol.append(li);
+    });
+
+    document.getElementById("round").textContent = state.list.length ? "Giro " + state.round : "";
+    document.getElementById("next").disabled = !state.list.length;
+  }
+
+  document.getElementById("addForm").addEventListener("submit", e => {
+    e.preventDefault();
+    const nameEl = document.getElementById("name");
+    const valEl = document.getElementById("value");
+    const name = nameEl.value.trim();
+    const v = parseFloat(valEl.value);
+    if (!name || isNaN(v)) return;
+    if (document.getElementById("alsoSave").checked) saveCharacter(name, v);
+    addToList(name, v);
+    nameEl.value = ""; valEl.value = "";
+    nameEl.focus();
+  });
+
+  document.getElementById("next").addEventListener("click", next);
+  document.getElementById("clear").addEventListener("click", () => {
+    if (!state.list.length) return;
+    if (!confirm("Togliere tutti i personaggi dalla lista? Quelli salvati restano.")) return;
+    state.list = []; state.activeId = null; state.round = 1;
+    save(); render();
+  });
+
+  document.addEventListener("keydown", e => {
+    const t = e.target;
+    if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "BUTTON")) return;
+    if (e.key === " " || e.key === "ArrowDown") { e.preventDefault(); next(); }
+  });
+
+  load();
+  render();
+})();
+</script>
+</body>
+</html>

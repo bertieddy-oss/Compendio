@@ -1,0 +1,1312 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Forgia degli scontri</title>
+
+<style>
+:root{
+  --paper:#E8EDF2;--grid:#D2DBE5;--surface:#FBFCFD;--sunk:#F1F4F7;--ink:#1B2836;--muted:#566476;--line:#BAC6D4;
+  --blood:#A8231B;--heal:#2B7A4B;--gold:#9A6A06;--accent:#2F4A6B;--chip:#DDE4EC;--on-ink:#FBFCFD;
+  color-scheme:light;box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#111720;--grid:#1A222D;--surface:#18202A;--sunk:#141B24;--ink:#DCE5EF;--muted:#8E9CAE;--line:#2D3947;
+    --blood:#F0675B;--heal:#5CC98A;--gold:#E2B34A;--accent:#8FB1D9;--chip:#232D3A;--on-ink:#111720;color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#111720;--grid:#1A222D;--surface:#18202A;--sunk:#141B24;--ink:#DCE5EF;--muted:#8E9CAE;--line:#2D3947;
+  --blood:#F0675B;--heal:#5CC98A;--gold:#E2B34A;--accent:#8FB1D9;--chip:#232D3A;--on-ink:#111720;color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px);-webkit-text-size-adjust:100%}
+body{
+  margin:0;color:var(--ink);background-color:var(--paper);
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:28px 28px;
+  font:17px/1.5 'Alegreya Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--surface)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+
+header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--surface);border-bottom:2px solid var(--ink)}
+.top-in{max-width:1180px;margin:0 auto;padding:10px 16px 0;display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:2px 24px}
+.brand{font-family:'Alegreya SC',Georgia,serif;font-weight:800;font-size:1.5rem;line-height:1.1;margin:0 0 8px}
+nav.tabs{display:flex;gap:2px;overflow-x:auto;max-width:100%}
+nav.tabs button{font:inherit;font-weight:500;background:none;border:0;color:var(--muted);padding:8px 14px 10px;border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap}
+nav.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--blood)}
+
+main{max-width:1180px;margin:0 auto;padding:18px 16px 64px}
+h2{font-family:'Alegreya SC',Georgia,serif;font-weight:700;font-size:1.35rem;line-height:1.2;margin:0 0 10px}
+h3{font-family:'Alegreya SC',Georgia,serif;font-weight:700;font-size:1.1rem;margin:20px 0 8px}
+p{margin:0 0 10px}
+.lead{max-width:68ch;color:var(--muted)}
+.hint{color:var(--muted);font-size:.92rem;margin:6px 0}
+.empty{color:var(--muted);font-style:italic;padding:12px 0}
+a{color:var(--accent);font-weight:500}
+table.sim.wrap td{white-space:normal;min-width:140px}
+.warn{color:var(--blood)}
+
+.panel{background:var(--surface);border:1px solid var(--line);padding:16px;min-width:0}
+.bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+.bar h2{margin:0}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px}
+
+.btn{font:inherit;font-weight:500;font-size:.95rem;line-height:1.2;padding:8px 13px;min-height:40px;border:1.5px solid var(--ink);background:var(--surface);color:var(--ink);border-radius:3px;cursor:pointer}
+.btn:hover{background:var(--chip)}
+.btn.primary{background:var(--ink);color:var(--on-ink)}
+.btn.primary:hover{opacity:.9}
+.btn.danger{border-color:var(--blood);color:var(--blood)}
+.btn.big{width:100%;font-size:1.08rem;padding:12px;margin-top:6px}
+.btn.small{min-height:32px;padding:4px 10px;font-size:.88rem}
+.icon{font:inherit;background:none;border:0;color:var(--muted);cursor:pointer;min-width:36px;min-height:36px;font-size:1.05rem}
+.icon:hover{color:var(--blood)}
+
+input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--sunk);border:1px solid var(--line);border-radius:3px;padding:7px 9px;min-height:40px;width:100%}
+textarea{font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace;font-size:14px;line-height:1.45;resize:vertical}
+input[type="checkbox"]{width:20px;height:20px;min-height:0;accent-color:var(--ink);margin:0}
+label.f{display:flex;flex-direction:column;gap:3px;font-size:.88rem;color:var(--muted)}
+label.chk{display:flex;align-items:center;gap:8px;color:var(--ink);font-size:.95rem;min-height:40px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
+
+/* Schede */
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px;margin-top:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-left:6px solid var(--accent);padding:12px 14px}
+.card.t-Mostro{border-left-color:var(--blood)}
+.card.t-PNG{border-left-color:var(--gold)}
+.card-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.card h3{margin:0;font-size:1.25rem}
+.tag{font-size:.85rem;color:var(--muted);border:1px solid var(--line);padding:0 8px;border-radius:999px;white-space:nowrap}
+.meta{color:var(--muted);font-size:.93rem;margin:2px 0 6px}
+.nums{display:flex;flex-wrap:wrap;gap:6px 18px;margin:8px 0;font-variant-numeric:tabular-nums}
+.nums b{font-family:'Alegreya SC',Georgia,serif;font-size:1.4rem;font-weight:700}
+
+/* Scontro */
+.arena{display:grid;gap:14px;grid-template-columns:minmax(0,1fr);grid-template-areas:"list" "act" "log" "sim";align-items:start}
+.a-list{grid-area:list}.a-act{grid-area:act}.a-log{grid-area:log}.a-sim{grid-area:sim}
+@media (min-width:920px){.arena{grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);grid-template-areas:"list act" "list log" "sim log"}}
+.addrow{display:grid;grid-template-columns:minmax(0,2fr) 70px minmax(0,1.4fr) auto;gap:8px;margin-bottom:12px}
+@media (max-width:560px){.addrow{grid-template-columns:minmax(0,1fr) 70px}.addrow .btn{grid-column:1 / -1}}
+ol.order{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:8px}
+.cb{border:1px solid var(--line);border-left:5px solid var(--accent);padding:8px 10px;background:var(--surface)}
+.cb.team-B{border-left-color:var(--blood)}
+.cb.active{background:var(--chip);border-color:var(--ink)}
+.cb.st-morto{opacity:.55}
+.cb.st-morto .cb-name{text-decoration:line-through}
+.cb-top{display:flex;align-items:center;gap:8px}
+.cb-name{font-weight:700;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cb-turn{font-size:.82rem;font-weight:700;color:var(--blood)}
+.cb-st{font-size:.85rem;color:var(--blood);font-style:italic}
+.team{font:inherit;font-size:.8rem;border:1px solid var(--line);background:var(--surface);color:var(--muted);border-radius:999px;padding:2px 9px;cursor:pointer;white-space:nowrap}
+.cb-stats{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:6px 0;font-size:.92rem;font-variant-numeric:tabular-nums}
+.cb-stats label{display:flex;align-items:center;gap:6px;color:var(--muted)}
+.cb-stats input{width:68px;min-height:32px;padding:3px 6px}
+.cb-sub{font-size:.85rem;color:var(--muted);margin-top:4px}
+
+meter{-webkit-appearance:none;appearance:none;display:block;width:100%;height:8px;border:0;background:var(--chip)}
+meter::-webkit-meter-bar{background:var(--chip);border:0;border-radius:0;height:8px}
+meter::-webkit-meter-optimum-value{background:var(--heal)}
+meter::-webkit-meter-suboptimum-value{background:var(--gold)}
+meter::-webkit-meter-even-less-good-value{background:var(--blood)}
+meter::-moz-meter-bar{background:var(--heal)}
+meter:-moz-meter-sub-optimum::-moz-meter-bar{background:var(--gold)}
+meter:-moz-meter-sub-sub-optimum::-moz-meter-bar{background:var(--blood)}
+
+.dicebox{display:flex;align-items:center;gap:16px;margin:4px 0 16px}
+.d20{flex:none;width:86px;height:96px;display:grid;place-items:center;background:var(--ink);color:var(--on-ink);
+  clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);
+  font-family:'Alegreya SC',Georgia,serif;font-weight:800;font-size:2.3rem;line-height:1}
+.d20.crit{background:var(--gold);color:#1B1404}
+.d20.fumble{background:var(--blood);color:#FFFFFF}
+.d20.fresh{animation:tumble .55s cubic-bezier(.2,.8,.3,1.1)}
+@keyframes tumble{from{transform:rotate(-220deg) scale(.55)}to{transform:none}}
+@media (prefers-reduced-motion:reduce){.d20.fresh{animation:none}}
+.dice-cap{color:var(--muted);font-size:.95rem}
+.dice-cap b{display:block;color:var(--ink);font-size:1.15rem}
+
+.act-form{display:grid;gap:12px}
+.act-info{background:var(--sunk);border-left:3px solid var(--ink);padding:8px 10px;font-size:.95rem;margin:0}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.chip{font:inherit;font-size:.93rem;padding:5px 11px;min-height:34px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;cursor:pointer}
+.chip.team-B{border-style:dashed}
+.chip.on{background:var(--ink);color:var(--on-ink);border-color:var(--ink);border-style:solid}
+.chip.out{opacity:.5}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+
+ol.log{list-style:none;margin:0;padding:0;max-height:460px;overflow:auto;font-size:.95rem}
+.log li{padding:6px 0;border-bottom:1px dashed var(--line)}
+.log li.miss{color:var(--muted)}
+.log li.heal{color:var(--heal)}
+.log li.warn{color:var(--blood)}
+.log li.round{font-family:'Alegreya SC',Georgia,serif;font-weight:700;border-bottom:1px solid var(--ink);padding-top:10px}
+.log li.end{font-weight:700;border-bottom:2px solid var(--ink)}
+.crit{color:var(--gold);font-weight:700}
+.dmg{color:var(--blood);font-weight:700}
+
+.simrow{display:grid;grid-template-columns:90px minmax(0,1fr) 52px;align-items:center;gap:10px;margin:6px 0}
+.simrow b{text-align:right;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}
+table.sim{border-collapse:collapse;width:100%;font-size:.93rem;margin-top:8px}
+table.sim th,table.sim td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+
+/* Regole */
+.ruleset{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px 18px}
+.status{display:inline-block;padding:4px 12px;border:1.5px solid var(--ink);border-radius:999px;font-weight:500;margin-bottom:12px}
+.status.custom{border-color:var(--blood);color:var(--blood)}
+
+/* Dialog */
+dialog{border:0;padding:0;width:min(780px,96vw);max-width:96vw;max-height:92vh;background:var(--surface);color:var(--ink);border-radius:4px;box-shadow:0 18px 50px rgba(5,10,18,.35)}
+dialog::backdrop{background:rgba(8,13,20,.6)}
+.dlg{display:flex;flex-direction:column;max-height:92vh}
+.dlg-head{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 16px;border-bottom:2px solid var(--ink)}
+.dlg-head h2{margin:0}
+.dlg-body{overflow:auto;padding:16px;flex:1}
+.dlg-foot{display:flex;flex-wrap:wrap;gap:8px;padding:12px 16px;border-top:1px solid var(--line)}
+@media (max-width:640px){
+  dialog{width:100vw;max-width:100vw;height:100%;max-height:100%;margin:0;border-radius:0}
+  .dlg{height:100%;max-height:100%}
+  .dlg-head{padding-top:calc(12px + env(safe-area-inset-top,0px))}
+  .dlg-foot{padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))}
+}
+.seg{display:inline-flex;border:1.5px solid var(--ink);border-radius:3px;margin-bottom:14px}
+.seg button{font:inherit;background:none;border:0;color:var(--ink);padding:6px 14px;cursor:pointer;min-height:36px}
+.seg button.on{background:var(--ink);color:var(--on-ink)}
+.stats{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+@media (max-width:560px){.stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.slotgrid{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px;margin-top:8px}
+@media (max-width:560px){.slotgrid{grid-template-columns:repeat(5,minmax(0,1fr))}}
+.stat{display:flex;flex-direction:column;align-items:center;gap:2px;border:1px solid var(--line);padding:6px 4px;font-size:.85rem;color:var(--muted)}
+.stat input{text-align:center;padding:4px;min-height:34px}
+.stat output{font-weight:700;color:var(--ink)}
+.checks{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;margin:10px 0;font-size:.95rem}
+.checks > span{color:var(--muted);width:100%}
+.checks label{display:flex;align-items:center;gap:6px}
+ul.items{list-style:none;padding:0;margin:0 0 10px;display:grid;gap:6px}
+.items li{display:flex;align-items:center;gap:10px;border:1px solid var(--line);padding:6px 6px 6px 10px}
+.items li.none{color:var(--muted);font-style:italic;border-style:dashed}
+.it-main{flex:1;min-width:0}
+.it-sub{display:block;color:var(--muted);font-size:.9rem}
+.addform{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;align-items:end;padding:10px;background:var(--sunk);border:1px dashed var(--line)}
+details.guide{margin:0 0 12px;border:1px solid var(--line);padding:8px 12px}
+details.guide summary{cursor:pointer;font-weight:700}
+details.guide p,details.guide li{font-size:.95rem}
+details.guide code{font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace;font-size:.85rem;background:var(--sunk);padding:1px 4px}
+.msgs{margin-top:8px;font-size:.92rem}
+.msgs li{color:var(--blood)}
+
+#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--on-ink);padding:10px 16px;border-radius:3px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;z-index:60}
+#toast.show{opacity:1}
+.stack{display:grid;gap:14px}
+</style>
+<link rel="stylesheet" href="fonts.css">
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <p class="brand">Forgia degli scontri</p>
+    <nav class="tabs" aria-label="Sezioni">
+      <button data-tab="schede">Schede</button>
+      <button data-tab="scontro">Scontro</button>
+      <button data-tab="regole">Regole</button>
+      <button data-tab="dati">Backup</button>
+    </nav>
+  </div>
+</header>
+<main>
+  <section id="view-schede"></section>
+  <section id="view-scontro" hidden></section>
+  <section id="view-regole" hidden></section>
+  <section id="view-dati" hidden></section>
+</main>
+<dialog id="dlg"></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+'use strict';
+const KEY='forgia-scontri-v1';
+const STATS=['FOR','DES','COS','INT','SAG','CAR'];
+const DEF_RULES={system:'classico',monstersDefend:true,tiesDefender:true,critNeeds20:true,chainEvery:true,acAll:true,critRange:20,critMode:'dadi',nat20Hit:true,nat1Miss:true,tiesHit:true,addModDmg:true,unarmored:10,medCap:2,useSlots:true,deathSaves:true,massiveDmg:true,resMult:0.5,vulnMult:2,initDie:'1d20',graze:0,explode:false,rerollOnes:false,globalAtk:0,globalDmg:0,globalAc:0,initBonus:0};
+const DYN_RULES={...DEF_RULES,system:'dinamico'};
+const DOC_URL='https://claude.ai/artifact/YPgnQj5soV9tDy1SueoFAQ';
+
+const SAMPLE=`NOME: Brunilde
+TIPO: PG
+CLASSE: Guerriera 3
+RAZZA: Umana
+PF: 28/28
+CA: auto
+COMPETENZA: +2
+VELOCITÀ: 9 m
+FOR 16 | DES 12 | COS 15 | INT 10 | SAG 12 | CAR 10
+TS: FOR, COS
+
+[ARMI]
+Spada lunga | FOR | 1d8 tagliente | competente
+Arco lungo | DES | 1d8 perforante | competente
+
+[ARMATURE]
+Cotta di maglia | 16 | pesante
+Scudo | +2 | scudo
+---
+NOME: Elian
+TIPO: PG
+CLASSE: Mago 3
+RAZZA: Elfo
+PF: 17/17
+CA: auto
+COMPETENZA: +2
+VELOCITÀ: 9 m
+FOR 8 | DES 14 | COS 13 | INT 16 | SAG 12 | CAR 10
+TS: INT, SAG
+CAR_INCANTATORE: INT
+SLOT: 1=4, 2=2
+
+[ARMI]
+Pugnale | DES | 1d4 perforante | competente
+
+[INCANTESIMI]
+Dardo di fuoco | 0 | attacco | 1d10 fuoco
+Dardo incantato | 1 | automatico | 3d4+3 forza
+Onda tonante | 1 | TS COS | 2d8 tuono | metà | bersagli 3
+Sfera infuocata | 2 | TS DES | 2d6 fuoco | metà
+---
+NOME: Sorella Ilva
+TIPO: PG
+CLASSE: Chierica 3
+RAZZA: Nana
+PF: 27/27
+CA: auto
+COMPETENZA: +2
+VELOCITÀ: 7,5 m
+FOR 14 | DES 10 | COS 14 | INT 10 | SAG 16 | CAR 12
+TS: SAG, CAR
+RESISTENZE: veleno
+CAR_INCANTATORE: SAG
+SLOT: 1=4, 2=2
+
+[ARMI]
+Mazza | FOR | 1d6 contundente | competente
+
+[ARMATURE]
+Corazza di scaglie | 14 | media
+Scudo | +2 | scudo
+
+[INCANTESIMI]
+Fiamma sacra | 0 | TS DES | 1d8 radiante
+Dardo tracciante | 1 | attacco | 4d6 radiante
+Cura ferite | 1 | cura | 1d8+mod
+---
+NOME: Goblin
+TIPO: Mostro
+PF: 7/7
+CA: 15
+COMPETENZA: +2
+VELOCITÀ: 9 m
+FOR 8 | DES 14 | COS 10 | INT 10 | SAG 8 | CAR 8
+
+[ARMI]
+Scimitarra | +4 | 1d6+2 tagliente
+Arco corto | +4 | 1d6+2 perforante
+---
+NOME: Ogre
+TIPO: Mostro
+PF: 59/59
+CA: 11
+COMPETENZA: +2
+VELOCITÀ: 12 m
+FOR 19 | DES 8 | COS 16 | INT 5 | SAG 7 | CAR 7
+
+[ARMI]
+Randello pesante | +6 | 2d8+4 contundente
+Giavellotto | +6 | 2d6+4 perforante`;
+
+/* ---------- utilità ---------- */
+const $=s=>document.querySelector(s);
+const uid=()=>Math.random().toString(36).slice(2,10);
+const mod=v=>Math.floor(((+v||0)-10)/2);
+const sgn=n=>(n>=0?'+':'')+n;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clone=o=>JSON.parse(JSON.stringify(o));
+const nums=s=>{const a=String(s||'').split(/[\s,;/]+/).map(x=>parseInt(x,10)).filter(n=>!isNaN(n));return a.length?a:null;};
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('show'),2600);}
+
+/* ---------- dati ---------- */
+function newChar(o){
+  return Object.assign({id:uid(),name:'Nuovo personaggio',type:'PG',cls:'',race:'',hp:10,hpMax:10,acMode:'auto',prof:2,speed:'9 m',
+    stats:{FOR:10,DES:10,COS:10,INT:10,SAG:10,CAR:10},saves:[],resist:[],immune:[],vuln:[],castStat:'',slots:{},notes:'',
+    weapons:[],armors:[],spells:[]},o||{});
+}
+function normChar(o){
+  const c=newChar(o);
+  c.stats=Object.assign({FOR:10,DES:10,COS:10,INT:10,SAG:10,CAR:10},o&&o.stats);
+  ['saves','resist','immune','vuln','weapons','armors','spells'].forEach(k=>{if(!Array.isArray(c[k]))c[k]=[];});
+  if(!c.slots||typeof c.slots!=='object')c.slots={};
+  [...c.weapons,...c.armors,...c.spells].forEach(x=>{if(!x.id)x.id=uid();});
+  if(!c.id)c.id=uid();
+  return c;
+}
+function emptyCombat(){return{cbs:[],idx:0,round:1,started:false,log:[],last:null,sel:{actor:null,action:null,targets:[],adv:'normale'}};}
+let S;
+function load(){
+  try{const raw=localStorage.getItem(KEY);if(raw)S=JSON.parse(raw);}catch(e){S=null;}
+  if(!S||!Array.isArray(S.chars)){S={chars:parseMany(SAMPLE).chars,rules:{...DEF_RULES},combat:emptyCombat(),myPreset:null,houseNotes:'',simOut:''};}
+  S.rules={...DEF_RULES,...S.rules};
+  S.chars=S.chars.map(normChar);
+  S.combat=Object.assign(emptyCombat(),S.combat||{});
+  S.combat.sel=Object.assign({actor:null,action:null,targets:[],adv:'normale'},S.combat.sel||{});
+}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
+
+/* ---------- dadi ---------- */
+function rollPlain(s){return 1+Math.floor(Math.random()*s);}
+function rollDie(s,R){
+  let r=rollPlain(s);
+  if(R.rerollOnes&&r===1&&s>1)r=rollPlain(s);
+  if(R.explode&&s>1){let last=r,g=0;while(last===s&&g<20){last=rollPlain(s);r+=last;g++;}}
+  return r;
+}
+function parseExpr(str){
+  const out={dice:[],flat:0};
+  const s=String(str||'').replace(/\s+/g,'').toLowerCase();
+  const re=/([+-]?)(?:(\d*)d(\d+)|(\d+))/g;let m;
+  while((m=re.exec(s))!==null){
+    const sign=m[1]==='-'?-1:1;
+    if(m[3]!==undefined){const n=m[2]===''?1:+m[2],sd=+m[3];if(n>0&&sd>0)out.dice.push({n:Math.min(n,100),s:sd,sign});}
+    else out.flat+=sign*(+m[4]);
+  }
+  return out;
+}
+function avgExpr(e){const p=parseExpr(e);return p.dice.reduce((a,g)=>a+g.sign*g.n*(g.s+1)/2,0)+p.flat;}
+function rollExpr(expr,{crit=false,manual=null,extra=0,R}){
+  const p=parseExpr(expr);const rolls=[];let sum=0,mi=0,maxAdd=0;
+  for(const g of p.dice){
+    const n=g.n*(crit&&R.critMode==='dadi'?2:1);
+    for(let i=0;i<n;i++){let v=(manual&&mi<manual.length)?manual[mi++]:rollDie(g.s,R);rolls.push(g.sign<0?-v:v);sum+=g.sign*v;}
+    if(crit&&R.critMode==='max')maxAdd+=g.sign*g.n*g.s;
+  }
+  const flat=p.flat+extra;let total=sum+maxAdd+flat;
+  const dbl=crit&&R.critMode==='totale';if(dbl)total*=2;
+  total=Math.max(0,total);
+  let txt=rolls.length?`[${rolls.join(', ')}]`:'';
+  if(maxAdd)txt+=` +${maxAdd} max`;
+  if(flat)txt+=` ${flat>0?'+':'−'} ${Math.abs(flat)}`;
+  if(dbl)txt=`(${txt}) ×2`;
+  txt=(txt?txt+' = ':'')+`<span class="dmg">${total}</span>`;
+  return{total,txt};
+}
+function diceDesc(expr,R){
+  const p=parseExpr(expr);if(!p.dice.length)return'nessun dado';
+  const a=p.dice.map(g=>`${g.n}d${g.s}`).join(' + ');
+  if(R.critMode==='dadi')return `${a} (critico: ${p.dice.map(g=>`${g.n*2}d${g.s}`).join(' + ')})`;
+  return a;
+}
+
+/* ---------- formato testo ---------- */
+function normKey(k){return String(k).toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().replace(/[\s-]+/g,'_');}
+const KEY_ALIAS={PUNTI_FERITA:'PF',HP:'PF',CLASSE_ARMATURA:'CA',AC:'CA',BONUS_COMPETENZA:'COMPETENZA',COMP:'COMPETENZA',VELOCITA:'VELOCITA',
+  TIRI_SALVEZZA:'TS',RESISTENZA:'RESISTENZE',CARATTERISTICA_INCANTATORE:'CAR_INCANTATORE',INCANTATORE:'CAR_INCANTATORE',
+  SLOT_INCANTESIMI:'SLOT',NOTA:'NOTE',NAME:'NOME',TYPE:'TIPO',SPECIE:'RAZZA',PFMAX:'PF_MAX',PF_MASSIMI:'PF_MAX'};
+function statOf(s){const t=normKey(s||'').slice(0,3);const map={STR:'FOR',DEX:'DES',CON:'COS',WIS:'SAG',CHA:'CAR'};const v=map[t]||t;return STATS.includes(v)?v:'';}
+function splitList(s){return String(s||'').split(/[,;]/).map(x=>x.trim()).filter(Boolean);}
+const DMG_RE=/^((?:\s*[+-]?\s*(?:\d*d\d+|\d+|mod))+)\s*(.*)$/i;
+function parseDmg(s){const m=String(s||'').trim().match(DMG_RE);if(!m)return null;return{dmg:m[1].replace(/\s+/g,''),dtype:m[2].trim()};}
+function normKind(s){const t=normKey(s||'');if(t.startsWith('LEGG'))return'leggera';if(t.startsWith('MEDI'))return'media';if(t.startsWith('PESA'))return'pesante';if(t.startsWith('SCUD'))return'scudo';if(t.startsWith('BONUS')||t.startsWith('ALTR')||t.startsWith('ANELL'))return'bonus';return'';}
+function guessKind(name){const n=name.toLowerCase();if(/scud/.test(n))return'scudo';if(/imbott|cuoio/.test(n))return'leggera';if(/pelle|giaco|scagli|pettoral|corazza/.test(n))return'media';return'pesante';}
+
+function parseWeapon(l){
+  const p=l.split('|').map(x=>x.trim());if(!p[0])return null;
+  const w={id:uid(),name:p[0],stat:'FOR',fixed:null,dmg:'1d4',dtype:'',prof:true,magic:0};
+  if(p[1]!==undefined&&p[1]!==''){
+    if(/^[+-]?\d+$/.test(p[1])){w.fixed=parseInt(p[1],10);w.stat='';}
+    else{const s=statOf(p[1]);if(s)w.stat=s;else if(/^(nessuna|no|-)$/i.test(p[1]))w.stat='';}
+  }
+  if(p[2]){const d=parseDmg(p[2]);if(!d)return null;w.dmg=d.dmg;w.dtype=d.dtype;}
+  for(const f of p.slice(3)){
+    const fk=f.toLowerCase();
+    if(/non\s+competente/.test(fk))w.prof=false;else if(/^competente/.test(fk))w.prof=true;
+    const mm=fk.match(/magic[ao]\s*([+-]?\d+)/);if(mm)w.magic=parseInt(mm[1],10);
+  }
+  return w;
+}
+function parseArmor(l){
+  const p=l.split('|').map(x=>x.trim());if(!p[0]||!p[1])return null;
+  const n=parseInt(p[1],10);if(isNaN(n))return null;
+  let kind=normKind(p[2]);if(!kind)kind=/^\+/.test(p[1])?(/scud/i.test(p[0])?'scudo':'bonus'):guessKind(p[0]);
+  return{id:uid(),name:p[0],ac:n,kind,equipped:!p.slice(2).some(f=>/non\s+indoss|riposta/i.test(f))};
+}
+function parseSpell(l){
+  const p=l.split('|').map(x=>x.trim());if(!p[0])return null;
+  const s={id:uid(),name:p[0],level:0,kind:'altro',save:'DES',dmg:'',dtype:'',half:false,targets:1};
+  const lv=parseInt(p[1],10);if(!isNaN(lv))s.level=Math.max(0,Math.min(9,lv));
+  const raw=p[2]||'',k=normKey(raw);
+  if(k.startsWith('ATT'))s.kind='attacco';
+  else if(k.startsWith('TS')||k.startsWith('TIRO')||k.startsWith('SALV')){s.kind='ts';const st=(raw.match(/(FOR|DES|COS|INT|SAG|CAR|STR|DEX|CON|WIS|CHA)/i)||[])[1];s.save=statOf(st)||'DES';}
+  else if(k.startsWith('CUR'))s.kind='cura';
+  else if(k.startsWith('AUTO'))s.kind='automatico';
+  for(const f of p.slice(3)){
+    if(/^met[aà]$|^half$/i.test(f)){s.half=true;continue;}
+    const bt=f.match(/bersagl\w*\s*(\d+)/i);if(bt){s.targets=Math.max(1,+bt[1]);continue;}
+    if(!s.dmg){const d=parseDmg(f);if(d){s.dmg=d.dmg;s.dtype=d.dtype;}}
+  }
+  return s;
+}
+function parseOne(text){
+  const c=newChar({name:''});const warnings=[];let sec='';
+  for(const raw of text.split(/\r?\n/)){
+    const line=raw.trim();
+    if(!line||line.startsWith('#')||line.startsWith('//'))continue;
+    const h=line.match(/^\[(.+)\]$/);
+    if(h){const k=normKey(h[1]);sec=/ARMATUR|PROTEZ/.test(k)?'a':/ARM|AZION|ATTACC/.test(k)?'w':/INCANT|MAGI/.test(k)?'s':'';if(!sec)warnings.push(`sezione sconosciuta “${h[1]}”`);continue;}
+    const l=line.replace(/^[-•*]\s*/,'');
+    if(sec){
+      const r=sec==='w'?parseWeapon(l):sec==='a'?parseArmor(l):parseSpell(l);
+      if(r)c[sec==='w'?'weapons':sec==='a'?'armors':'spells'].push(r);else warnings.push(`riga non letta: “${l}”`);
+      continue;
+    }
+    const sm=[...l.matchAll(/\b(FOR|DES|COS|INT|SAG|CAR|STR|DEX|CON|WIS|CHA)\b\s*[:=]?\s*(\d{1,2})/gi)];
+    if(sm.length>=3){sm.forEach(m=>{const s=statOf(m[1]);if(s)c.stats[s]=+m[2];});continue;}
+    const kv=l.match(/^([^:]+):\s*(.*)$/);
+    if(!kv){warnings.push(`riga non letta: “${l}”`);continue;}
+    let k=normKey(kv[1]);k=KEY_ALIAS[k]||k;const v=kv[2].trim();
+    switch(k){
+      case'NOME':c.name=v;break;
+      case'TIPO':{const t=normKey(v);c.type=(t.startsWith('MOST')||t.startsWith('MON'))?'Mostro':(t.startsWith('PNG')||t.startsWith('NPC'))?'PNG':'PG';break;}
+      case'CLASSE':c.cls=v;break;
+      case'RAZZA':c.race=v;break;
+      case'PF':{const m=v.match(/(\d+)\s*(?:\/\s*(\d+))?/);if(m){c.hp=+m[1];c.hpMax=m[2]?+m[2]:+m[1];}break;}
+      case'PF_MAX':{const n=parseInt(v,10);if(!isNaN(n))c.hpMax=n;break;}
+      case'CA':{const n=parseInt(v,10);c.acMode=isNaN(n)?'auto':String(n);break;}
+      case'COMPETENZA':{const n=parseInt(v.replace('+',''),10);if(!isNaN(n))c.prof=n;break;}
+      case'VELOCITA':c.speed=v;break;
+      case'TS':c.saves=splitList(v).map(statOf).filter(Boolean);break;
+      case'RESISTENZE':c.resist=splitList(v);break;
+      case'IMMUNITA':c.immune=splitList(v);break;
+      case'VULNERABILITA':c.vuln=splitList(v);break;
+      case'CAR_INCANTATORE':c.castStat=statOf(v);break;
+      case'SLOT':c.slots={};for(const m of v.matchAll(/(\d)\s*[=:°]\s*(\d+)/g))c.slots[m[1]]=+m[2];break;
+      case'NOTE':c.notes=c.notes?c.notes+'\n'+v:v;break;
+      default:warnings.push(`campo sconosciuto “${kv[1]}”`);
+    }
+  }
+  if(!c.name)return{error:'manca il campo NOME',warnings:[]};
+  if(c.hp>c.hpMax)c.hpMax=c.hp;
+  return{char:c,warnings};
+}
+function parseMany(text){
+  const blocks=String(text).split(/^\s*-{3,}\s*$/m).map(b=>b.trim()).filter(Boolean);
+  const chars=[],msgs=[];
+  blocks.forEach((b,i)=>{const r=parseOne(b);if(r.error)msgs.push(`Blocco ${i+1}: ${r.error}.`);else chars.push(r.char);r.warnings.forEach(w=>msgs.push(`${r.char?r.char.name:'Blocco '+(i+1)}: ${w}.`));});
+  return{chars,msgs};
+}
+function toText(c){
+  const L=[`NOME: ${c.name}`,`TIPO: ${c.type}`];
+  if(c.cls)L.push(`CLASSE: ${c.cls}`);if(c.race)L.push(`RAZZA: ${c.race}`);
+  L.push(`PF: ${c.hp}/${c.hpMax}`,`CA: ${c.acMode}`,`COMPETENZA: ${sgn(c.prof)}`);
+  if(c.speed)L.push(`VELOCITÀ: ${c.speed}`);
+  L.push(STATS.map(s=>`${s} ${c.stats[s]}`).join(' | '));
+  if(c.saves.length)L.push(`TS: ${c.saves.join(', ')}`);
+  if(c.resist.length)L.push(`RESISTENZE: ${c.resist.join(', ')}`);
+  if(c.immune.length)L.push(`IMMUNITÀ: ${c.immune.join(', ')}`);
+  if(c.vuln.length)L.push(`VULNERABILITÀ: ${c.vuln.join(', ')}`);
+  if(c.castStat)L.push(`CAR_INCANTATORE: ${c.castStat}`);
+  const sl=Object.entries(c.slots).filter(([,v])=>+v>0);if(sl.length)L.push(`SLOT: ${sl.map(([k,v])=>k+'='+v).join(', ')}`);
+  if(c.notes)c.notes.split('\n').forEach(n=>L.push(`NOTE: ${n}`));
+  if(c.weapons.length){L.push('','[ARMI]');c.weapons.forEach(w=>{const p=[w.name,w.fixed!=null?sgn(w.fixed):(w.stat||'nessuna'),`${w.dmg}${w.dtype?' '+w.dtype:''}`];if(w.fixed==null)p.push(w.prof?'competente':'non competente');if(w.magic)p.push(`magica ${sgn(w.magic)}`);L.push(p.join(' | '));});}
+  if(c.armors.length){L.push('','[ARMATURE]');c.armors.forEach(a=>{const p=[a.name,(a.kind==='scudo'||a.kind==='bonus')?sgn(a.ac):a.ac,a.kind];if(a.equipped===false)p.push('non indossata');L.push(p.join(' | '));});}
+  if(c.spells.length){L.push('','[INCANTESIMI]');c.spells.forEach(s=>{const p=[s.name,s.level,s.kind==='ts'?`TS ${s.save}`:s.kind];if(s.dmg)p.push(`${s.dmg}${s.dtype?' '+s.dtype:''}`);if(s.half)p.push('metà');if(s.targets>1)p.push(`bersagli ${s.targets}`);L.push(p.join(' | '));});}
+  return L.join('\n');
+}
+
+/* ---------- valori derivati ---------- */
+function acOf(c,R=S.rules){
+  if(c.acMode!=='auto'&&String(c.acMode).trim()!==''&&!isNaN(+c.acMode))return +c.acMode+R.globalAc;
+  const dex=mod(c.stats.DES);let base=null;const eq=c.armors.filter(a=>a.equipped!==false);
+  for(const a of eq){if(['leggera','media','pesante'].includes(a.kind)){const v=a.kind==='leggera'?a.ac+dex:a.kind==='media'?a.ac+Math.min(dex,R.medCap):a.ac;if(base===null||v>base)base=v;}}
+  if(base===null)base=R.unarmored+dex;
+  for(const a of eq)if(a.kind==='scudo'||a.kind==='bonus')base+=a.ac;
+  return base+R.globalAc;
+}
+const castMod=c=>c.castStat?mod(c.stats[c.castStat]):0;
+const weaponAtk=(c,w,R)=>(w.fixed!=null?w.fixed:(w.stat?mod(c.stats[w.stat]):0)+(w.prof?c.prof:0)+(w.magic||0))+R.globalAtk;
+const weaponFlat=(c,w,R)=>(w.fixed==null&&w.stat&&R.addModDmg?mod(c.stats[w.stat]):0)+(w.fixed==null?(w.magic||0):0)+R.globalDmg;
+const spellAtk=(c,R)=>c.prof+castMod(c)+R.globalAtk;
+const spellDC=c=>8+c.prof+castMod(c);
+const saveBonus=(c,st)=>mod(c.stats[st])+(c.saves.includes(st)?c.prof:0);
+
+/* ---------- combattimento dinamico ---------- */
+const acReduction=ac=>Math.max(0,Math.floor((ac-7)/3));
+const PHYS=['contundente','perforante','tagliente'];
+function usesDyn(t,R){return R.system==='dinamico'&&(t.c.type==='PG'||R.monstersDefend);}
+function dynRed(t,dtype,R){
+  if(!usesDyn(t,R))return 0;
+  const ty=(dtype||'').toLowerCase();
+  if(!R.acAll&&!PHYS.some(p=>ty.includes(p)))return 0;
+  return acReduction(acOf(t.c,R));
+}
+function chooseDefense(t,area,R,ctx,att,forced){
+  const ld=t.lastDef,same=ld&&ld.turn===ctx.turnId&&ld.by===att.cid;
+  const opts=['schivata','parata'].map(type=>{
+    const unsuited=area?type==='schivata':type==='parata';
+    const chain=same&&ld.type===type&&(R.chainEvery||ld.count===1);
+    return{type,dis:!!(unsuited||chain),mod:mod(t.c.stats[type==='schivata'?'DES':'COS'])};
+  });
+  if(forced)return opts.find(o=>o.type===forced);
+  opts.sort((a,b)=>(a.dis-b.dis)||(b.mod-a.mod));
+  return opts[0];
+}
+function rollDefense(ctx,att,t,area,o){
+  const d=chooseDefense(t,area,ctx.R,ctx,att,o.defType&&o.defType!=='auto'?o.defType:null);
+  let mode='normale';if(d.dis&&!o.defAdv)mode='svantaggio';else if(o.defAdv&&!d.dis)mode='vantaggio';
+  const r=rollD20(mode,o.defD20),tot=r.nat+d.mod;
+  const ld=t.lastDef,same=ld&&ld.turn===ctx.turnId&&ld.by===att.cid;
+  t.lastDef={turn:ctx.turnId,by:att.cid,type:d.type,count:same?ld.count+1:1};
+  return{nat:r.nat,tot,type:d.type,txt:`${d.type} d20 ${r.txt}${mode!=='normale'?' ('+mode+')':''} ${sgn(d.mod)} = <b>${tot}</b>`};
+}
+function spellExpr(c,s){const cm=castMod(c);return String(s.dmg||'').replace(/mod/gi,(cm<0?'':'+')+cm).replace(/\+\+/g,'+').replace(/\+-|-\+/g,'-');}
+function wDesc(c,w,R=S.rules){const f=weaponFlat(c,w,R);return `colpire ${sgn(weaponAtk(c,w,R))}, danni ${w.dmg}${f?' '+sgn(f):''}${w.dtype?' '+w.dtype:''}`;}
+function sDesc(c,s,R=S.rules){
+  const lv=s.level?`${s.level}° livello`:'trucchetto';const e=spellExpr(c,s);const f=s.kind==='cura'?0:R.globalDmg;
+  const dm=e?`${e}${f?' '+sgn(f):''}${s.dtype?' '+s.dtype:''}`:'';
+  const k={attacco:`attacco ${sgn(spellAtk(c,R))}`,ts:`TS ${s.save} CD ${spellDC(c)}${s.half?', metà se supera':''}`,automatico:'colpisce sempre',cura:'cura',altro:'effetto'}[s.kind];
+  return `${lv}, ${k}${dm?', '+dm:''}${s.targets>1?`, fino a ${s.targets} bersagli`:''}`;
+}
+
+/* ---------- motore di combattimento ---------- */
+function makeCb(c,team,name){return{cid:uid(),refId:c.id,c:clone(c),name,team,hp:c.hp,hpMax:c.hpMax,init:0,status:'ok',ds:{s:0,f:0},slots:{...c.slots}};}
+const cbById=id=>S.combat.cbs.find(x=>x.cid===id);
+const teamName=t=>t==='A'?'Gruppo':t==='B'?'Avversari':'nessuno';
+function statusLabel(cb){return{ok:'',terra:'a terra',stabile:'stabile',morto:cb.c.type==='PG'?'morto':'sconfitto'}[cb.status];}
+function listActions(cb){
+  if(!cb)return[];
+  return[...cb.c.weapons.map(w=>({key:'w:'+w.id,kind:'w',ref:w,eff:'attacco'})),...cb.c.spells.map(s=>({key:'s:'+s.id,kind:'s',ref:s,eff:s.kind}))];
+}
+const canCast=(cb,s,R)=>s.level===0||!R.useSlots||(cb.slots[s.level]||0)>0;
+function rollInit(cb,R){const p=parseExpr(R.initDie);let t=p.flat;p.dice.forEach(g=>{for(let i=0;i<g.n;i++)t+=g.sign*rollPlain(g.s);});return t+mod(cb.c.stats.DES)+R.initBonus;}
+function rollD20(adv,manual){
+  const a=manual&&manual.length?manual[0]:rollPlain(20);
+  let b=null;
+  if(adv!=='normale')b=manual&&manual.length>1?manual[1]:(manual&&manual.length===1?null:rollPlain(20));
+  const nat=b===null?a:(adv==='vantaggio'?Math.max(a,b):Math.min(a,b));
+  return{nat,txt:b===null?`${a}`:`${a} e ${b}`};
+}
+function dmgMult(c,dtype,R){
+  const t=(dtype||'').toLowerCase().trim();if(!t)return 1;
+  const has=l=>l.some(x=>x&&t.includes(x.toLowerCase()));
+  if(has(c.immune))return 0;let m=1;if(has(c.resist))m*=R.resMult;if(has(c.vuln))m*=R.vulnMult;return m;
+}
+function applyDamage(ctx,t,amount,dtype,crit,red=0){
+  const R=ctx.R,m=dmgMult(t.c,dtype,R);const after=Math.max(0,amount-red);const fin=Math.max(0,Math.floor(after*m));let note=red?` (CA assorbe ${red}: ${after})`:'';
+  if(m===0)note+=' (immune)';else if(m<1)note+=` (resistenza: ${fin})`;else if(m>1)note+=` (vulnerabile: ${fin})`;
+  if(t.status==='morto')return note+'. Era già fuori gioco';
+  if(t.status==='terra'||t.status==='stabile'){
+    if(fin>0&&R.deathSaves){t.status='terra';t.ds.f+=crit?2:1;note+=`. Fallimento contro morte (${Math.min(3,t.ds.f)}/3)`;if(t.ds.f>=3){t.status='morto';note+=`. <b>${esc(t.name)} muore</b>`;}}
+    return note;
+  }
+  t.hp-=fin;
+  if(t.hp<=0){
+    const over=-t.hp;t.hp=0;
+    if(t.c.type==='PG'&&R.deathSaves&&!(R.massiveDmg&&over>=t.hpMax)){t.status='terra';t.ds={s:0,f:0};note+=`. <b>${esc(t.name)} è a terra</b>`;}
+    else{t.status='morto';note+=`. <b>${esc(t.name)} è ${t.c.type==='PG'?'morto':'sconfitto'}</b>`;}
+  }else note+=`. PF ${t.hp}/${t.hpMax}`;
+  return note;
+}
+function heal(t,amt){
+  if(t.status==='morto')return `${esc(t.name)} è fuori gioco e non può essere curato`;
+  t.hp=Math.min(t.hpMax,t.hp+amt);t.status='ok';t.ds={s:0,f:0};
+  return `${esc(t.name)} recupera <b>${amt}</b> PF (${t.hp}/${t.hpMax})`;
+}
+function rollDmg(expr,extra,crit,manual,R){
+  if(manual&&manual.fixed!=null)return{total:Math.max(0,manual.fixed),txt:`<span class="dmg">${Math.max(0,manual.fixed)}</span> (inserito)`};
+  return rollExpr(expr,{crit,manual:manual?manual.vals:null,extra,R});
+}
+function deathSave(ctx,t,manual){
+  const n=manual&&manual.length?manual[0]:rollPlain(20);let r;
+  if(n===20){t.hp=1;t.status='ok';t.ds={s:0,f:0};r='20 naturale: si rialza con 1 PF';}
+  else if(n===1){t.ds.f+=2;r='1 naturale: due fallimenti';}
+  else if(n>=10){t.ds.s++;r='successo';}else{t.ds.f++;r='fallimento';}
+  if(t.status==='terra'){if(t.ds.f>=3){t.status='morto';r+=`. <b>${esc(t.name)} muore</b>`;}else if(t.ds.s>=3){t.status='stabile';r+=`. ${esc(t.name)} è stabile`;}}
+  ctx.onD20&&ctx.onD20({nat:n,cls:n===20?'crit':n===1?'fumble':'',label:`TS contro morte di ${esc(t.name)}`});
+  ctx.log(`${esc(t.name)} tira contro la morte: ${n}, ${r} (${t.ds.s} successi, ${Math.min(3,t.ds.f)} fallimenti).`,n>=10?'heal':'warn');
+}
+function performAction(ctx,att,act,tgts,o){
+  const R=ctx.R,c=att.c,L=ctx.log,an=esc(att.name),nm=esc(act.ref.name);
+  if(att.status!=='ok'){L(`${an} non può agire (${statusLabel(att)}).`,'warn');return false;}
+  let kind,atk=0,expr='',extra=0,dtype='';
+  if(act.kind==='w'){const w=act.ref;kind='attacco';atk=weaponAtk(c,w,R);expr=w.dmg;extra=weaponFlat(c,w,R);dtype=w.dtype;}
+  else{
+    const s=act.ref;
+    if(s.level>0&&R.useSlots){if(!((att.slots[s.level]||0)>0)){L(`${an} non ha slot di ${s.level}° livello per ${nm}.`,'warn');return false;}att.slots[s.level]--;}
+    kind=s.kind;atk=spellAtk(c,R);expr=spellExpr(c,s);dtype=s.dtype;extra=kind==='cura'?0:R.globalDmg;
+  }
+  if(kind==='altro'){L(`${an} usa ${nm}${tgts.length?' su '+tgts.map(t=>esc(t.name)).join(', '):''}.`);return true;}
+  if(kind==='cura'){
+    const r=rollDmg(expr,extra,false,o.dmg,R);
+    tgts.forEach(t=>L(`${an} lancia ${nm}: ${r.txt.replace('class="dmg"','')}. ${heal(t,r.total)}.`,'heal'));
+    return true;
+  }
+  if(kind==='ts'){
+    const dc=spellDC(c),r=rollDmg(expr,extra,false,o.dmg,R);
+    L(`${an} lancia ${nm} (CD ${dc}, TS ${act.ref.save}): danni ${r.txt}.`);
+    for(const t of tgts){
+      if(usesDyn(t,R)&&(act.ref.save==='DES'||act.ref.save==='COS')){
+        const df=rollDefense(ctx,att,t,true,o);
+        const ok=df.nat!==1&&(df.nat===20||df.tot>=dc);
+        ctx.onD20&&ctx.onD20({nat:df.nat,cls:df.nat===1?'fumble':df.nat===20?'crit':'',label:`Difesa di ${esc(t.name)}: ${df.tot} contro CD ${dc}`});
+        let amt=r.total;if(df.nat===1)amt+=Math.floor(r.total/2);else if(ok)amt=act.ref.half?Math.floor(r.total/2):0;
+        L(`${esc(t.name)} si difende (${df.txt}) contro CD ${dc}: ${df.nat===1?'<span class="dmg">fallimento critico</span>, +metà danno':ok?'riesce':'fallisce'}${amt?`. Subisce ${amt}${applyDamage(ctx,t,amt,dtype,false,dynRed(t,dtype,R))}`:'. Nessun danno'}.`,ok?'miss':'');
+        continue;
+      }
+      const nat=o.d20&&o.d20.length?o.d20[0]:rollPlain(20);const b=saveBonus(t.c,act.ref.save);const tot=nat+b;const ok=tot>=dc;
+      ctx.onD20&&ctx.onD20({nat,cls:'',label:`TS di ${esc(t.name)}: ${tot} contro CD ${dc}`});
+      const amt=ok?(act.ref.half?Math.floor(r.total/2):0):r.total;
+      L(`${esc(t.name)} tira salvezza: ${nat}${sgn(b)} = <b>${tot}</b>, ${ok?'supera':'fallisce'}${amt?`. Subisce ${amt}`:'. Nessun danno'}${amt?applyDamage(ctx,t,amt,dtype,false):''}.`,ok?'miss':'');
+    }
+    return true;
+  }
+  for(const t of tgts){
+    if(kind==='automatico'){const r=rollDmg(expr,extra,false,o.dmg,R);L(`${an} → ${esc(t.name)} con ${nm}: colpisce sempre, danni ${r.txt}${applyDamage(ctx,t,r.total,dtype,false,dynRed(t,dtype,R))}.`);continue;}
+    if(usesDyn(t,R)){
+      const d=rollD20(o.adv,o.d20),tot=d.nat+atk,crit=d.nat>=R.critRange;
+      let line=`${an} → ${esc(t.name)} con ${nm}: d20 ${d.txt}${o.adv!=='normale'?' ('+o.adv+')':''} ${sgn(atk)} = <b>${tot}</b>`;
+      if(d.nat===1&&R.nat1Miss){ctx.onD20&&ctx.onD20({nat:1,cls:'fumble',label:`${an}: 1 naturale`});L(line+', 1 naturale: mancato.','miss');continue;}
+      const df=rollDefense(ctx,att,t,false,o);
+      let ok;
+      if(df.nat===1)ok=false;else if(crit&&R.critNeeds20)ok=df.nat===20;else if(df.nat===20)ok=true;else ok=R.tiesDefender?df.tot>=tot:df.tot>tot;
+      ctx.onD20&&ctx.onD20({nat:df.nat,cls:df.nat===1?'fumble':df.nat===20?'crit':'',label:`Difesa di ${esc(t.name)}: ${df.tot} contro ${tot}`});
+      line+=`. ${esc(t.name)} si difende: ${df.txt}`;
+      if(ok){L(line+(crit?', ferma un <span class="crit">critico</span>!':', colpo evitato.'),'miss');continue;}
+      const r=rollDmg(expr,extra,crit,o.dmg,R);let amt=r.total;
+      if(df.nat===1)amt+=Math.floor(r.total/2);
+      line+=`${crit?', <span class="crit">critico!</span>':', colpito.'}${df.nat===1?' <span class="dmg">Fallimento critico</span>, +metà danno.':''} Danni ${r.txt}${df.nat===1?` → ${amt}`:''}${applyDamage(ctx,t,amt,dtype,crit,dynRed(t,dtype,R))}.`;
+      L(line,'');continue;
+    }
+    const d=rollD20(o.adv,o.d20),tot=d.nat+atk,tac=acOf(t.c,R);
+    const crit=d.nat>=R.critRange,fumble=d.nat===1;
+    const hit=(crit&&R.nat20Hit)||(!(fumble&&R.nat1Miss)&&(R.tiesHit?tot>=tac:tot>tac));
+    const graze=!hit&&!fumble&&R.graze>0&&tot>=tac-R.graze;
+    ctx.onD20&&ctx.onD20({nat:d.nat,cls:crit&&hit?'crit':fumble?'fumble':'',label:`${esc(t.name)}: ${tot} contro CA ${tac}`});
+    let line=`${an} → ${esc(t.name)} con ${nm}: d20 ${d.txt}${o.adv!=='normale'?' ('+o.adv+')':''} ${sgn(atk)} = <b>${tot}</b> contro CA ${tac}`;
+    if(hit||graze){
+      const r=rollDmg(expr,extra,crit&&hit,o.dmg,R);const amt=graze?Math.floor(r.total/2):r.total;
+      line+=hit?(crit?', <span class="crit">critico!</span>':', colpito.'):', colpo di striscio.';
+      line+=` Danni ${r.txt}${graze?` ÷2 = ${amt}`:''}${applyDamage(ctx,t,amt,dtype,crit&&hit)}.`;
+      L(line,'');
+    }else L(line+(fumble?', 1 naturale: mancato.':', mancato.'),'miss');
+  }
+  return true;
+}
+function winner(cbs){
+  const present=new Set(cbs.map(x=>x.team));if(present.size<2)return null;
+  const alive=new Set(cbs.filter(x=>x.status==='ok').map(x=>x.team));
+  if(alive.size===1)return[...alive][0];if(alive.size===0)return'pari';return null;
+}
+function aiTurn(ctx,cb){
+  const R=ctx.R;
+  if(cb.status==='terra'){if(R.deathSaves)deathSave(ctx,cb,null);return;}
+  if(cb.status!=='ok')return;
+  const foes=ctx.cbs.filter(x=>x.team!==cb.team&&x.status==='ok');if(!foes.length)return;
+  const acts=listActions(cb).filter(a=>a.kind==='w'||canCast(cb,a.ref,R));
+  const heals=acts.filter(a=>a.eff==='cura');
+  const hurt=ctx.cbs.filter(x=>x.team===cb.team&&x.status!=='morto'&&(x.status!=='ok'||x.hp<x.hpMax/3));
+  if(hurt.length&&heals.length){hurt.sort((a,b)=>a.hp-b.hp);performAction(ctx,cb,heals[0],[hurt[0]],{adv:'normale'});return;}
+  const off=acts.filter(a=>['attacco','ts','automatico'].includes(a.eff));
+  if(!off.length){ctx.log(`${esc(cb.name)} non ha attacchi utilizzabili.`,'miss');return;}
+  const score=a=>a.kind==='w'?avgExpr(a.ref.dmg)+weaponFlat(cb.c,a.ref,R):avgExpr(spellExpr(cb.c,a.ref))*Math.min(a.ref.targets||1,foes.length);
+  off.sort((a,b)=>score(b)-score(a)||Math.random()-.5);
+  const best=off[0];foes.sort((a,b)=>a.hp-b.hp);
+  const n=best.kind==='s'?Math.min(best.ref.targets||1,foes.length):1;
+  performAction(ctx,cb,best,foes.slice(0,n),{adv:'normale'});
+}
+function runSim(proto,R){
+  const cbs=proto.map(p=>({...makeCb(p.c,p.team,p.name),cid:p.cid}));
+  cbs.forEach(cb=>cb.init=rollInit(cb,R));cbs.sort((a,b)=>b.init-a.init||mod(b.c.stats.DES)-mod(a.c.stats.DES));
+  const ctx={cbs,R,log:()=>{},turnId:0};
+  for(let round=1;round<=100;round++){
+    for(const cb of cbs){if(cb.status==='morto'||cb.status==='stabile')continue;ctx.turnId++;aiTurn(ctx,cb);const w=winner(cbs);if(w)return{w,round,cbs};}
+  }
+  return{w:null,round:100,cbs};
+}
+
+/* ---------- scontro: azioni sullo stato ---------- */
+function addLog(t,cls){const C=S.combat;C.log.unshift({t,cls:cls||''});if(C.log.length>300)C.log.length=300;}
+function liveCtx(){return{cbs:S.combat.cbs,R:S.rules,log:addLog,onD20:x=>{S.combat.last={...x,fresh:true};},get turnId(){return S.combat.round+'-'+S.combat.idx;}};}
+function addCombatants(id,qty,team){
+  const c=S.chars.find(x=>x.id===id);if(!c)return;
+  const tm=team==='auto'?(c.type==='PG'?'A':'B'):team;
+  for(let i=0;i<qty;i++){const same=S.combat.cbs.filter(x=>x.refId===id).length;const name=(same>0||qty>1)?`${c.name} ${same+1}`:c.name;S.combat.cbs.push(makeCb(c,tm,name));}
+}
+function rollInitiative(){
+  const C=S.combat;if(!C.cbs.length)return;
+  C.cbs.forEach(cb=>cb.init=rollInit(cb,S.rules));
+  C.cbs.sort((a,b)=>b.init-a.init||mod(b.c.stats.DES)-mod(a.c.stats.DES));
+  C.idx=0;C.round=1;C.started=true;
+  addLog('Round 1','round');
+  addLog(`Iniziativa: ${C.cbs.map(cb=>`${esc(cb.name)} ${cb.init}`).join(', ')}.`);
+  focusActive();
+}
+function sortByInit(){const C=S.combat;const act=C.cbs[C.idx];C.cbs.sort((a,b)=>b.init-a.init);C.idx=Math.max(0,C.cbs.indexOf(act));}
+function nextTurn(){
+  const C=S.combat;if(!C.cbs.length)return;
+  if(!C.started){rollInitiative();return;}
+  let g=0;
+  do{C.idx++;if(C.idx>=C.cbs.length){C.idx=0;C.round++;addLog(`Round ${C.round}`,'round');}g++;}
+  while(g<=C.cbs.length&&['morto','stabile'].includes(C.cbs[C.idx].status));
+  focusActive();
+}
+function defaultTarget(actor){
+  const C=S.combat;const foe=C.cbs.find(x=>x.team!==actor.team&&x.status==='ok')||C.cbs.find(x=>x.cid!==actor.cid);
+  return foe?[foe.cid]:[];
+}
+function focusActive(){
+  const C=S.combat,a=C.cbs[C.idx];if(!a)return;
+  C.sel.actor=a.cid;C.sel.action=null;C.sel.targets=defaultTarget(a);
+}
+function ensureSel(){
+  const C=S.combat,sel=C.sel;
+  if(!cbById(sel.actor)){const a=C.cbs[C.idx]||C.cbs[0];sel.actor=a?a.cid:null;sel.targets=a?defaultTarget(a):[];}
+  const actor=cbById(sel.actor);const acts=listActions(actor);
+  if(!acts.find(a=>a.key===sel.action))sel.action=acts[0]?acts[0].key:null;
+  sel.targets=sel.targets.filter(id=>cbById(id));
+}
+function checkEnd(){const w=winner(S.combat.cbs);if(w){addLog(w==='pari'?'Fine scontro: nessuno resta in piedi.':`Fine scontro: vince ${teamName(w)}.`,'end');return true;}return false;}
+function fightToEnd(){
+  const C=S.combat;if(!C.cbs.length)return;
+  if(new Set(C.cbs.map(x=>x.team)).size<2){toast('Servono combattenti in entrambe le squadre.');return;}
+  if(!C.started)rollInitiative();
+  if(winner(C.cbs)){toast('Lo scontro è già concluso. Ripristina i PF per ricominciare.');return;}
+  const ctx=liveCtx();let g=0;
+  while(!winner(C.cbs)&&C.round<=100&&g<5000){aiTurn(ctx,C.cbs[C.idx]);if(winner(C.cbs))break;nextTurn();g++;}
+  if(!checkEnd())addLog('Scontro interrotto dopo 100 round.','end');
+}
+function simulate(N){
+  const C=S.combat;
+  if(new Set(C.cbs.map(x=>x.team)).size<2){S.simOut='<p class="warn">Servono combattenti in entrambe le squadre.</p>';return;}
+  const proto=C.cbs.map(cb=>({cid:cb.cid,c:cb.c,team:cb.team,name:cb.name}));
+  const wins={A:0,B:0,pari:0};let rounds=0;const fell={};proto.forEach(p=>fell[p.cid]=0);
+  for(let i=0;i<N;i++){const r=runSim(proto,S.rules);wins[r.w||'pari']++;rounds+=r.round;r.cbs.forEach(cb=>{if(cb.status!=='ok')fell[cb.cid]++;});}
+  const pc=n=>Math.round(n*100/N)+'%';
+  const row=(lab,n)=>`<div class="simrow"><span>${lab}</span><meter min="0" max="${N}" value="${n}"></meter><b>${pc(n)}</b></div>`;
+  S.simOut=`<p>Su ${N} partite simulate:</p>${row('Gruppo',wins.A)}${row('Avversari',wins.B)}${wins.pari?row('Nessuno',wins.pari):''}
+  <p class="hint">Durata media: ${(rounds/N).toFixed(1)} round.</p>
+  <div class="scroll"><table class="sim"><thead><tr><th>Combattente</th><th>Squadra</th><th>Esce dallo scontro</th></tr></thead><tbody>
+  ${proto.map(p=>`<tr><td>${esc(p.name)}</td><td>${teamName(p.team)}</td><td>${pc(fell[p.cid])}</td></tr>`).join('')}</tbody></table></div>`;
+}
+
+/* ---------- render ---------- */
+let TAB='schede',pendingDel=null,pendingData=null;
+function render(){
+  document.querySelectorAll('nav.tabs button').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tab===TAB)));
+  ['schede','scontro','regole','dati'].forEach(t=>{$('#view-'+t).hidden=t!==TAB;});
+  ({schede:renderSchede,scontro:renderScontro,regole:renderRegole,dati:renderDati})[TAB]();
+}
+function cardHTML(c){
+  const id=`data-id="${c.id}"`;
+  return `<article class="card t-${c.type}">
+  <div class="card-h"><h3>${esc(c.name)}</h3><span class="tag">${c.type}</span></div>
+  <p class="meta">${esc([c.cls,c.race].filter(Boolean).join(', '))||'Nessuna classe indicata'}</p>
+  <div class="nums"><span><b>${c.hp}</b>/${c.hpMax} PF</span><span><b>${acOf(c)}</b> CA</span><span><b>${sgn(c.prof)}</b> competenza</span></div>
+  <p class="meta">${c.weapons.length} armi o attacchi, ${c.armors.length} armature, ${c.spells.length} incantesimi</p>
+  <div class="btnrow">
+    <button class="btn small" data-act="edit" ${id}>Modifica</button>
+    <button class="btn small" data-act="tofight" ${id}>Aggiungi allo scontro</button>
+    <button class="btn small" data-act="copytext" ${id}>Copia testo</button>
+    <button class="btn small" data-act="dup" ${id}>Duplica</button>
+    ${pendingDel===c.id?`<button class="btn small danger" data-act="del-yes" ${id}>Conferma eliminazione</button>`:`<button class="btn small danger" data-act="del" ${id}>Elimina</button>`}
+  </div></article>`;
+}
+function renderSchede(){
+  $('#view-schede').innerHTML=`
+  <div class="bar"><h2>Schede</h2><div class="btnrow"><button class="btn primary" data-act="new">Nuova scheda</button><button class="btn" data-act="import">Importa da testo</button></div></div>
+  <p class="lead">Hai la foto di una scheda o del blocco statistiche di un mostro? Mandala a Claude in chat: riceverai il testo pronto da incollare in “Importa da testo”.</p>
+  ${S.chars.length?`<div class="cards">${S.chars.map(cardHTML).join('')}</div>`:'<p class="empty">Nessuna scheda. Creane una o importala da testo.</p>'}`;
+}
+function cbRow(cb,isTurn){
+  const ac=acOf(cb.c);const lv=Object.keys(cb.c.slots).filter(k=>+cb.c.slots[k]>0);
+  return `<li class="cb team-${cb.team} st-${cb.status}${isTurn?' active':''}">
+  <div class="cb-top">
+    <button class="team" data-act="cb-team" data-id="${cb.cid}" title="Cambia squadra">${teamName(cb.team)}</button>
+    <span class="cb-name">${esc(cb.name)}</span>
+    ${isTurn?'<span class="cb-turn">di turno</span>':''}
+    ${cb.status!=='ok'?`<span class="cb-st">${statusLabel(cb)}</span>`:''}
+    <button class="icon" data-act="cb-del" data-id="${cb.cid}" aria-label="Rimuovi ${esc(cb.name)}">✕</button>
+  </div>
+  <div class="cb-stats">
+    <label>Iniz. <input type="number" data-cbf="init" data-id="${cb.cid}" value="${cb.init}"></label>
+    <label>PF <input type="number" data-cbf="hp" data-id="${cb.cid}" value="${cb.hp}"></label>
+    <span>su ${cb.hpMax}</span><span>CA ${ac}${usesDyn(cb,S.rules)?`, assorbe ${acReduction(ac)}`:''}</span>
+  </div>
+  <meter min="0" max="${cb.hpMax}" low="${cb.hpMax/3}" high="${cb.hpMax*2/3}" optimum="${cb.hpMax}" value="${cb.hp}"></meter>
+  ${cb.status==='terra'?`<div class="cb-sub">TS contro morte: ${cb.ds.s} successi, ${Math.min(3,cb.ds.f)} fallimenti</div>`:''}
+  ${lv.length?`<div class="cb-sub">Slot: ${lv.map(k=>`${k}° ${cb.slots[k]||0}/${cb.c.slots[k]}`).join(', ')}</div>`:''}
+  </li>`;
+}
+function actionPanel(){
+  const C=S.combat,R=S.rules;
+  if(!C.cbs.length)return '<h2>Azione</h2><p class="empty">Nessun combattente in campo. Aggiungine almeno due, uno per squadra.</p>';
+  ensureSel();
+  const sel=C.sel,actor=cbById(sel.actor),acts=listActions(actor),act=acts.find(a=>a.key===sel.action);
+  const active=C.cbs[C.idx];
+  const last=C.last;
+  const head=C.started&&active?`Round ${C.round}, turno di ${esc(active.name)}`:'Azione';
+  const dice=`<div class="dicebox"><div class="d20 ${last?last.cls:''}${last&&last.fresh?' fresh':''}" aria-label="Ultimo d20">${last?last.nat:'20'}</div>
+    <div class="dice-cap">${last?`<b>${last.label}</b>ultimo d20 tirato`:'<b>Nessun tiro ancora</b>scegli un’azione e un bersaglio'}</div></div>`;
+  if(last)last.fresh=false;
+  const actorSel=`<label class="f">Chi agisce<select data-sel="actor">${C.cbs.map(cb=>`<option value="${cb.cid}" ${cb.cid===sel.actor?'selected':''}>${esc(cb.name)}${cb.status!=='ok'?' ('+statusLabel(cb)+')':''}</option>`).join('')}</select></label>`;
+  if(actor&&actor.status==='terra'){
+    return `<h2>${head}</h2>${dice}<div class="act-form">${actorSel}
+    <p class="act-info">${esc(actor.name)} è a terra e deve tirare salvezza contro la morte.</p>
+    <label class="f">d20 (vuoto = tiro automatico)<input id="in-ds" inputmode="numeric" placeholder="es. 12"></label>
+    <button class="btn primary big" data-act="ds">Tira contro la morte</button></div>`;
+  }
+  if(!act){
+    return `<h2>${head}</h2>${dice}<div class="act-form">${actorSel}<p class="act-info">${esc(actor?actor.name:'')} non ha armi né incantesimi. Aggiungili dalla scheda.</p></div>`;
+  }
+  const c=actor.c,eff=act.eff;
+  const info=act.kind==='w'?wDesc(c,act.ref):sDesc(c,act.ref)+(act.ref.level>0&&R.useSlots?`. Slot rimasti: ${actor.slots[act.ref.level]||0}`:'');
+  const expr=act.kind==='w'?act.ref.dmg:spellExpr(c,act.ref);
+  const chips=C.cbs.map(t=>{const on=sel.targets.includes(t.cid);return `<button class="chip team-${t.team}${on?' on':''}${t.status!=='ok'?' out':''}" data-act="tg" data-id="${t.cid}" aria-pressed="${on}">${esc(t.name)}${t.cid===actor.cid?' (sé)':''} · CA ${acOf(t.c)}</button>`;}).join('');
+  const dynArea=eff==='ts'&&['DES','COS'].includes(act.ref.save);
+  const dynOn=R.system==='dinamico'&&(eff==='attacco'||dynArea);
+  const d20lab=eff==='ts'?(dynOn?'Difesa del bersaglio (d20)':'TS del bersaglio (d20)'):'Tiro per colpire (d20)';
+  const showD20=eff==='attacco'||eff==='ts';
+  const showDmg=eff!=='altro'&&expr;
+  return `<h2>${head}</h2>${dice}<div class="act-form">
+  <div class="two">${actorSel}
+  <label class="f">Azione<select data-sel="action">${acts.map(a=>`<option value="${a.key}" ${a.key===act.key?'selected':''}>${esc(a.ref.name)}${a.kind==='s'&&a.ref.level>0?` (${a.ref.level}°)`:''}</option>`).join('')}</select></label></div>
+  <p class="act-info">${esc(act.ref.name)}: ${info}.</p>
+  <div><span class="hint">Bersagli (tocca per cambiarli)</span><div class="chips">${chips}</div></div>
+  <div class="two">
+    ${eff==='attacco'?`<label class="f">Modalità<select data-sel="adv">${['normale','vantaggio','svantaggio'].map(v=>`<option ${sel.adv===v?'selected':''}>${v}</option>`).join('')}</select></label>`:''}
+    ${showD20?`<label class="f">${d20lab}<input id="in-d20" inputmode="numeric" placeholder="vuoto = automatico${eff==='attacco'?'; due valori con vantaggio':''}"></label>`:''}
+  </div>
+  ${dynOn?`<div class="two">
+    <label class="f">Difesa del bersaglio<select data-sel="def">${[['auto','Scelta migliore'],['schivata','Schivata (DES)'],['parata','Parata (COS)']].map(([v,l])=>`<option value="${v}" ${(sel.def||'auto')===v?'selected':''}>${l}</option>`).join('')}</select></label>
+    ${eff==='attacco'?'<label class="f">Tiro di difesa (d20)<input id="in-def" inputmode="numeric" placeholder="vuoto = automatico; due valori con svantaggio"></label>':''}
+    <label class="chk"><input type="checkbox" id="in-defadv"> Il bersaglio ha una fonte di vantaggio</label>
+  </div>`:''}
+  ${showDmg?`<label class="f">${eff==='cura'?'Dadi di cura':'Dadi di danno'}: ${diceDesc(expr,R)}<input id="in-dmg" inputmode="numeric" placeholder="vuoto = automatico; es. 3 5 oppure =12 per un totale"></label>`:''}
+  <button class="btn primary big" data-act="do">Esegui: ${esc(act.ref.name)}</button>
+  </div>`;
+}
+function renderScontro(){
+  const C=S.combat;
+  const opts=S.chars.map(c=>`<option value="${c.id}">${esc(c.name)} (${c.type})</option>`).join('');
+  $('#view-scontro').innerHTML=`<div class="arena">
+  <section class="panel a-list">
+    <h2>Combattenti</h2>
+    <div class="addrow">
+      <select id="add-char" aria-label="Scheda">${opts}</select>
+      <input id="add-qty" type="number" min="1" max="30" value="1" aria-label="Quantità">
+      <select id="add-team" aria-label="Squadra"><option value="auto">Squadra in base al tipo</option><option value="A">Gruppo</option><option value="B">Avversari</option></select>
+      <button class="btn" data-act="cb-add">Aggiungi</button>
+    </div>
+    ${C.cbs.length?`<ol class="order">${C.cbs.map((cb,i)=>cbRow(cb,C.started&&i===C.idx)).join('')}</ol>`:'<p class="empty">Aggiungi personaggi e mostri, poi tira l’iniziativa.</p>'}
+    <div class="btnrow">
+      <button class="btn primary" data-act="init">Tira iniziativa</button>
+      <button class="btn" data-act="next">Turno successivo</button>
+      <button class="btn" data-act="auto">Turno automatico</button>
+      <button class="btn" data-act="fight">Combatti fino alla fine</button>
+      <button class="btn" data-act="reset">Ripristina PF</button>
+      ${pendingData==='clear'?'<button class="btn danger" data-act="clear-yes">Conferma: svuota</button>':'<button class="btn danger" data-act="clear">Svuota</button>'}
+    </div>
+  </section>
+  <section class="panel a-act">${actionPanel()}</section>
+  <section class="panel a-log">
+    <div class="bar"><h2>Registro</h2>${C.log.length?'<button class="btn small" data-act="clearlog">Pulisci registro</button>':''}</div>
+    ${C.log.length?`<ol class="log">${C.log.map(e=>`<li class="${e.cls}">${e.t}</li>`).join('')}</ol>`:'<p class="empty">Qui compariranno tiri, danni e cure.</p>'}
+  </section>
+  <section class="panel a-sim">
+    <h2>Simulazione</h2>
+    <p class="hint">Gioca lo scontro in automatico molte volte con le regole attive e stima chi vince. Parte dai PF delle schede, non da quelli attuali.</p>
+    <div class="btnrow"><select id="sim-n" aria-label="Numero di partite"><option value="100">100 partite</option><option value="500" selected>500 partite</option><option value="2000">2000 partite</option></select>
+    <button class="btn primary" data-act="sim">Simula</button></div>
+    <div class="simout">${S.simOut||''}</div>
+  </section></div>`;
+}
+const RULES_BASE=[
+  {k:'critRange',l:'Critico con un d20 di almeno',t:'num'},
+  {k:'critMode',l:'Danni da critico',t:'sel',o:[['dadi','Raddoppia i dadi (5e)'],['max','Massimo dei dadi più il tiro'],['totale','Raddoppia il totale']]},
+  {k:'nat20Hit',l:'Il 20 naturale colpisce sempre',t:'bool'},
+  {k:'nat1Miss',l:'L’1 naturale manca sempre',t:'bool'},
+  {k:'tiesHit',l:'Pareggiare la CA colpisce',t:'bool'},
+  {k:'addModDmg',l:'Le armi aggiungono il modificatore ai danni',t:'bool'},
+  {k:'unarmored',l:'CA base senza armatura (più DES)',t:'num'},
+  {k:'medCap',l:'DES massima con armatura media',t:'num'},
+  {k:'useSlots',l:'Gli incantesimi consumano slot',t:'bool'},
+  {k:'deathSaves',l:'I PG a 0 PF tirano contro la morte',t:'bool'},
+  {k:'massiveDmg',l:'Danno massiccio: morte istantanea',t:'bool'},
+  {k:'resMult',l:'Moltiplicatore resistenza',t:'num',s:'0.25'},
+  {k:'vulnMult',l:'Moltiplicatore vulnerabilità',t:'num',s:'0.25'},
+  {k:'initDie',l:'Dado di iniziativa',t:'sel',o:[['1d20','1d20 (5e)'],['2d10','2d10'],['1d12','1d12'],['1d10','1d10']]}
+];
+const RULES_HOUSE=[
+  {k:'graze',l:'Colpo di striscio: metà danni se manchi di al massimo (0 = no)',t:'num'},
+  {k:'explode',l:'Dadi esplosivi: il massimo si ritira e si somma',t:'bool'},
+  {k:'rerollOnes',l:'Ritira una volta gli 1 sui dadi di danno',t:'bool'},
+  {k:'globalAtk',l:'Bonus a tutti i tiri per colpire',t:'num'},
+  {k:'globalDmg',l:'Bonus a tutti i danni',t:'num'},
+  {k:'globalAc',l:'Bonus a tutte le CA',t:'num'},
+  {k:'initBonus',l:'Bonus a tutte le iniziative',t:'num'}
+];
+function ruleField(f){
+  const v=S.rules[f.k];
+  if(f.t==='bool')return `<label class="chk"><input type="checkbox" data-rule="${f.k}" ${v?'checked':''}> ${f.l}</label>`;
+  if(f.t==='sel')return `<label class="f">${f.l}<select data-rule="${f.k}">${f.o.map(([a,b])=>`<option value="${a}" ${v===a?'selected':''}>${b}</option>`).join('')}</select></label>`;
+  return `<label class="f">${f.l}<input type="number" step="${f.s||1}" data-rule="${f.k}" value="${v}"></label>`;
+}
+const RULES_DYN=[
+  {k:'monstersDefend',l:'Anche mostri e PNG tirano la difesa',t:'bool'},
+  {k:'tiesDefender',l:'In caso di parità vince chi difende',t:'bool'},
+  {k:'critNeeds20',l:'Contro un 20 naturale in attacco la difesa riesce solo con un 20',t:'bool'},
+  {k:'chainEvery',l:'Svantaggio a ogni difesa ripetuta, non solo alla seconda',t:'bool'},
+  {k:'acAll',l:'La CA assorbe ogni tipo di danno (se disattivato: solo contundente, perforante, tagliente)',t:'bool'}
+];
+const isDefault=()=>Object.keys(DEF_RULES).every(k=>S.rules[k]===DEF_RULES[k]);
+const isDyn=()=>Object.keys(DYN_RULES).every(k=>S.rules[k]===DYN_RULES[k]);
+function regolamentoHTML(){
+  const R=S.rules;
+  const rows=[
+    ['Vengo attaccato','Tiro difesa gratuito: schivata (d20 + DES) o parata (d20 + COS), senza competenza'],
+    ['Attacco diretto','Devo superare il tiro per colpire; la parata ha svantaggio'],
+    ['Attacco ad area (TS DES o COS)','Devo superare la CD; la schivata ha svantaggio; se riesco vale l’effetto del TS superato'],
+    ['TS di FOR, INT, SAG, CAR','Tiro salvezza normale del 5e'],
+    ['Parità',R.tiesDefender?'Vince chi difende':'Vince chi attacca'],
+    ['Stessa difesa ripetuta contro la stessa creatura nello stesso turno',R.chainEvery?'Svantaggio a ogni ripetizione':'Svantaggio sulla seconda difesa'],
+    ['Il difensore ha una fonte di vantaggio','Annulla lo svantaggio'],
+    ['1 naturale in difesa','Colpito, più metà del danno base'],
+    ['20 naturale in difesa','Difesa riuscita'+(R.critNeeds20?'; è l’unico modo per fermare un critico':'')],
+    ['20 naturale in attacco','Critico: dadi di danno raddoppiati'],
+    ['Colpo a segno','La CA assorbe (CA − 7) ÷ 3 per difetto'+(R.acAll?'':', solo danni contundenti, perforanti e taglienti')],
+    ['Chi si difende',R.monstersDefend?'Tutti i combattenti':'Solo i PG; mostri e PNG vengono colpiti contro la CA classica'],
+    ['Nuovo livello','3 punti caratteristica: 1+1+1 o 2+1, massimo 20, da applicare nella scheda']
+  ];
+  const ac=[['9 o meno',0],['10–12',1],['13–15',2],['16–18',3],['19–21',4],['22–24',5],['25–27',6]];
+  return `<section class="panel"><h3>Regolamento del combattimento dinamico</h3>
+  <p class="lead">Chi viene attaccato tira per difendersi, e la CA non decide più se un colpo va a segno ma quanto danno assorbe. Il resto segue D&amp;D 5e. <a href="${DOC_URL}" target="_blank" rel="noopener">Apri il regolamento completo</a></p>
+  <div class="scroll"><table class="sim wrap"><thead><tr><th>Situazione</th><th>Regola</th></tr></thead><tbody>${rows.map(([a,b])=>`<tr><td>${a}</td><td>${b}</td></tr>`).join('')}</tbody></table></div>
+  <div class="scroll"><table class="sim"><thead><tr><th>CA</th>${ac.map(x=>`<th>${x[0]}</th>`).join('')}</tr></thead><tbody><tr><td>Assorbe</td>${ac.map(x=>`<td>${x[1]} PF</td>`).join('')}</tr></tbody></table></div>
+  </section>`;
+}
+function renderRegole(){
+  const dyn=S.rules.system==='dinamico';
+  const st=isDefault()?'Regole tradizionali di D&amp;D 5e':isDyn()?'Combattimento dinamico':'Regole personalizzate attive';
+  $('#view-regole').innerHTML=`<div class="stack">
+  <section class="panel">
+    <h2>Regole</h2>
+    <span class="status${isDefault()?'':' custom'}">${st}</span>
+    <div class="btnrow">
+      <button class="btn" data-act="r-5e">Usa D&amp;D 5e</button>
+      <button class="btn" data-act="r-dyn">Usa il combattimento dinamico</button>
+      <button class="btn" data-act="r-save">Salva come mio preset</button>
+      ${S.myPreset?'<button class="btn" data-act="r-load">Carica mio preset</button>':''}
+    </div>
+  </section>
+  <section class="panel"><h3>Sistema di combattimento</h3>
+    <div class="ruleset">${ruleField({k:'system',l:'Come si risolvono gli attacchi',t:'sel',o:[['classico','Classico: tiro per colpire contro la CA'],['dinamico','Dinamico: difesa attiva e CA che assorbe']]})}</div>
+    ${dyn?`<p class="hint">Opzioni del combattimento dinamico, per i punti ancora da decidere al tavolo</p><div class="ruleset">${RULES_DYN.map(ruleField).join('')}</div>`:''}
+  </section>
+  ${dyn?regolamentoHTML():''}
+  <section class="panel"><h3>Regole base</h3><div class="ruleset">${RULES_BASE.map(ruleField).join('')}</div></section>
+  <section class="panel"><h3>Regole della casa</h3><div class="ruleset">${RULES_HOUSE.map(ruleField).join('')}</div>
+    <label class="f">Appunti sulle regole del tuo tavolo<textarea id="house-notes" rows="5" placeholder="Es. pozioni come azione bonus, fiancheggiamento dà +2">${esc(S.houseNotes)}</textarea></label>
+  </section></div>`;
+}
+function renderDati(){
+  $('#view-dati').innerHTML=`<section class="panel">
+  <h2>Backup</h2>
+  <p class="lead">I dati restano salvati in questo browser. Per spostarli o conservarli, copia il backup e incollalo qui su un altro dispositivo.</p>
+  <div class="btnrow">
+    <button class="btn" data-act="bk-export">Mostra backup completo</button>
+    <button class="btn" data-act="bk-text">Mostra tutte le schede come testo</button>
+    <button class="btn" data-act="bk-copy">Copia</button>
+    <button class="btn primary" data-act="bk-import">Importa backup incollato</button>
+  </div>
+  <p></p>
+  <textarea id="bk" rows="14" placeholder="Il backup apparirà qui. Per importarlo, incollalo e premi “Importa backup incollato”."></textarea>
+  <h3>Ripristino</h3>
+  <div class="btnrow">
+    ${pendingData==='samples'?'<button class="btn danger" data-act="samples-yes">Conferma: aggiungi esempi</button>':'<button class="btn" data-act="samples">Aggiungi le schede di esempio</button>'}
+    ${pendingData==='wipe'?'<button class="btn danger" data-act="wipe-yes">Conferma: cancella tutto</button>':'<button class="btn danger" data-act="wipe">Cancella tutto</button>'}
+  </div></section>`;
+}
+
+/* ---------- dialog ---------- */
+const dlg=$('#dlg');let ED=null;
+function openDlg(html){dlg.innerHTML=html;if(!dlg.open)dlg.showModal();}
+function closeDlg(){ED=null;if(dlg.open)dlg.close();}
+function showText(title,text){openDlg(`<div class="dlg"><div class="dlg-head"><h2>${esc(title)}</h2><button class="icon" data-act="dlg-close" aria-label="Chiudi">✕</button></div><div class="dlg-body"><p class="hint">Seleziona e copia il testo.</p><textarea rows="18" readonly>${esc(text)}</textarea></div></div>`);const t=dlg.querySelector('textarea');t.focus();t.select();}
+async function copyText(title,t){try{await navigator.clipboard.writeText(t);toast('Testo copiato');}catch(e){showText(title,t);}}
+const GUIDE=`<details class="guide"><summary>Come scrivere il testo</summary>
+<p>Una scheda per blocco; separa più schede con una riga <code>---</code>. Le righe che iniziano con <code>#</code> sono commenti.</p>
+<p>Intestazione con <code>CAMPO: valore</code>: NOME (obbligatorio), TIPO (PG, PNG o Mostro), CLASSE, RAZZA, PF (<code>22/30</code> = attuali/massimi), CA (numero o <code>auto</code>), COMPETENZA, VELOCITÀ, TS, RESISTENZE, IMMUNITÀ, VULNERABILITÀ, CAR_INCANTATORE, SLOT (<code>1=4, 2=2</code>), NOTE.</p>
+<p>Caratteristiche su una riga: <code>FOR 16 | DES 12 | COS 14 | INT 10 | SAG 12 | CAR 8</code></p>
+<p><b>[ARMI]</b> nome | caratteristica oppure bonus fisso | danni e tipo | opzioni<br><code>Spada lunga | FOR | 1d8 tagliente | competente | magica +1</code><br><code>Morso | +5 | 2d6+3 perforante</code></p>
+<p><b>[ARMATURE]</b> nome | CA | leggera, media, pesante, scudo o bonus<br><code>Cuoio borchiato | 12 | leggera</code><br><code>Anello di protezione | +1 | bonus | non indossata</code></p>
+<p><b>[INCANTESIMI]</b> nome | livello | attacco, TS e caratteristica, automatico, cura o altro | danni e tipo | opzioni<br><code>Palla di fuoco | 3 | TS DES | 8d6 fuoco | metà | bersagli 4</code><br><code>Cura ferite | 1 | cura | 1d8+mod</code> (mod = modificatore da incantatore)</p>
+</details>`;
+function openImport(){
+  openDlg(`<div class="dlg"><div class="dlg-head"><h2>Importa da testo</h2><button class="icon" data-act="dlg-close" aria-label="Chiudi">✕</button></div>
+  <div class="dlg-body">${GUIDE}
+  <textarea id="imp-text" rows="16" placeholder="Incolla qui una o più schede nel formato testo."></textarea>
+  <ul class="msgs" id="imp-msg"></ul></div>
+  <div class="dlg-foot"><button class="btn primary" data-act="imp-do">Importa schede</button><button class="btn" data-act="imp-ex">Inserisci un esempio</button><button class="btn" data-act="dlg-close">Annulla</button></div></div>`);
+}
+function fI(l,f,v,t){return `<label class="f">${l}<input ${t?`type="${t}"`:''} data-f="${f}" value="${esc(v)}"></label>`;}
+function fL(l,k){return `<label class="f">${l} (separate da virgola)<input data-list="${k}" value="${esc(ED.d[k].join(', '))}"></label>`;}
+function itemRow(kind,id,name,sub,extra){return `<li>${extra||''}<span class="it-main">${esc(name)}<span class="it-sub">${esc(sub)}</span></span><button class="icon" data-act="rm-item" data-kind="${kind}" data-id="${id}" aria-label="Rimuovi ${esc(name)}">✕</button></li>`;}
+function statOpts(sel,extra){return (extra||'')+STATS.map(s=>`<option value="${s}" ${sel===s?'selected':''}>${s}</option>`).join('');}
+function previews(){
+  const D=ED.d,ca=$('#ca-prev'),sp=$('#sp-prev');
+  if(ca)ca.textContent=`CA risultante: ${acOf(D)}${D.acMode==='auto'?' (calcolata da armature e DES)':' (valore fisso)'}`;
+  if(sp)sp.textContent=D.castStat?`CD incantesimi ${spellDC(D)}, attacco con incantesimi ${sgn(spellAtk(D,S.rules))}`:'Scegli una caratteristica per calcolare CD e attacco.';
+}
+function editorHTML(){
+  const D=ED.d;
+  const seg=`<div class="seg"><button data-act="ed-mode" data-mode="form" class="${ED.mode==='form'?'on':''}">Modulo</button><button data-act="ed-mode" data-mode="text" class="${ED.mode==='text'?'on':''}">Testo</button></div>`;
+  let body;
+  if(ED.mode==='text'){
+    body=`${seg}${GUIDE}<textarea id="ed-text" rows="22">${esc(toText(D))}</textarea><ul class="msgs" id="ed-msg"></ul>
+    <button class="btn" data-act="ed-apply">Applica il testo al modulo</button>`;
+  }else{
+    body=`${seg}
+    <div class="grid">
+      ${fI('Nome','name',D.name)}
+      <label class="f">Tipo<select data-f="type">${['PG','PNG','Mostro'].map(t=>`<option ${D.type===t?'selected':''}>${t}</option>`).join('')}</select></label>
+      ${fI('Classe e livello','cls',D.cls)}${fI('Razza','race',D.race)}
+      ${fI('PF attuali','hp',D.hp,'number')}${fI('PF massimi','hpMax',D.hpMax,'number')}
+      ${fI('CA: auto o numero','acMode',D.acMode)}${fI('Bonus di competenza','prof',D.prof,'number')}${fI('Velocità','speed',D.speed)}
+    </div>
+    <p class="hint" id="ca-prev"></p>
+    <h3>Caratteristiche</h3>
+    <div class="stats">${STATS.map(s=>`<label class="stat"><span>${s}</span><input type="number" inputmode="numeric" data-stat="${s}" value="${D.stats[s]}"><output id="mod-${s}">${sgn(mod(D.stats[s]))}</output></label>`).join('')}</div>
+    <div class="checks"><span>Tiri salvezza con competenza</span>${STATS.map(s=>`<label><input type="checkbox" data-save="${s}" ${D.saves.includes(s)?'checked':''}> ${s}</label>`).join('')}</div>
+    <div class="grid">${fL('Resistenze','resist')}${fL('Immunità','immune')}${fL('Vulnerabilità','vuln')}</div>
+
+    <h3>Armi e attacchi</h3>
+    <ul class="items">${D.weapons.map(w=>itemRow('w',w.id,w.name,wDesc(D,w))).join('')||'<li class="none">Nessuna arma.</li>'}</ul>
+    <div class="addform">
+      <label class="f">Nome<input id="nw-name" placeholder="Spada lunga"></label>
+      <label class="f">Colpire con<select id="nw-stat">${statOpts('FOR')}<option value="fisso">Bonus fisso</option><option value="">Nessuna</option></select></label>
+      <label class="f">Bonus fisso<input id="nw-fixed" type="number" placeholder="es. 5"></label>
+      <label class="f">Dadi di danno<input id="nw-dmg" placeholder="1d8 o 2d6+3"></label>
+      <label class="f">Tipo di danno<input id="nw-type" placeholder="tagliente"></label>
+      <label class="f">Bonus magico<input id="nw-magic" type="number" value="0"></label>
+      <label class="chk"><input id="nw-prof" type="checkbox" checked> Competente</label>
+      <button class="btn" data-act="add-w">Aggiungi arma</button>
+    </div>
+
+    <h3>Armature e protezioni</h3>
+    <ul class="items">${D.armors.map(a=>itemRow('a',a.id,a.name,`${(a.kind==='scudo'||a.kind==='bonus')?sgn(a.ac):'CA '+a.ac}, ${a.kind}${a.equipped===false?', non indossata':''}`,`<input type="checkbox" data-eq="${a.id}" ${a.equipped!==false?'checked':''} aria-label="Indossata">`)).join('')||'<li class="none">Nessuna armatura.</li>'}</ul>
+    <div class="addform">
+      <label class="f">Nome<input id="na-name" placeholder="Cotta di maglia"></label>
+      <label class="f">CA o bonus<input id="na-ac" type="number" placeholder="16"></label>
+      <label class="f">Categoria<select id="na-kind"><option value="leggera">Leggera (+DES)</option><option value="media">Media (+DES limitata)</option><option value="pesante" selected>Pesante</option><option value="scudo">Scudo (bonus)</option><option value="bonus">Altro bonus</option></select></label>
+      <button class="btn" data-act="add-a">Aggiungi armatura</button>
+    </div>
+    <p class="hint">La spunta indica che l’oggetto è indossato e conta per la CA.</p>
+
+    <h3>Incantesimi</h3>
+    <div class="grid"><label class="f">Caratteristica da incantatore<select data-f="castStat">${statOpts(D.castStat,`<option value="" ${!D.castStat?'selected':''}>Nessuna</option>`)}</select></label></div>
+    <p class="hint" id="sp-prev"></p>
+    <span class="hint">Slot per livello</span>
+    <div class="slotgrid">${[1,2,3,4,5,6,7,8,9].map(n=>`<label class="stat"><span>${n}°</span><input type="number" min="0" inputmode="numeric" data-slot="${n}" value="${D.slots[n]||0}"></label>`).join('')}</div>
+    <p></p>
+    <ul class="items">${D.spells.map(s=>itemRow('s',s.id,s.name,sDesc(D,s))).join('')||'<li class="none">Nessun incantesimo.</li>'}</ul>
+    <div class="addform">
+      <label class="f">Nome<input id="ns-name" placeholder="Palla di fuoco"></label>
+      <label class="f">Livello<input id="ns-level" type="number" min="0" max="9" value="0"></label>
+      <label class="f">Effetto<select id="ns-kind"><option value="attacco">Attacco</option><option value="ts">Tiro salvezza</option><option value="automatico">Colpisce sempre</option><option value="cura">Cura</option><option value="altro">Altro</option></select></label>
+      <label class="f">TS su<select id="ns-save">${statOpts('DES')}</select></label>
+      <label class="f">Dadi (mod = modificatore)<input id="ns-dmg" placeholder="8d6 o 1d8+mod"></label>
+      <label class="f">Tipo di danno<input id="ns-type" placeholder="fuoco"></label>
+      <label class="f">Bersagli massimi<input id="ns-targets" type="number" min="1" value="1"></label>
+      <label class="chk"><input id="ns-half" type="checkbox"> Metà danni se supera</label>
+      <button class="btn" data-act="add-s">Aggiungi incantesimo</button>
+    </div>
+
+    <h3>Note</h3>
+    <textarea data-f="notes" rows="3">${esc(D.notes)}</textarea>`;
+  }
+  return `<div class="dlg"><div class="dlg-head"><h2>${ED.isNew?'Nuova scheda':'Modifica scheda'}</h2><button class="icon" data-act="dlg-close" aria-label="Chiudi">✕</button></div>
+  <div class="dlg-body">${body}</div>
+  <div class="dlg-foot"><button class="btn primary" data-act="ed-save">Salva scheda</button><button class="btn" data-act="dlg-close">Annulla</button></div></div>`;
+}
+function openEditor(c,isNew){ED={d:normChar(clone(c)),isNew,mode:'form'};redrawEditor();}
+function redrawEditor(){const sc=dlg.querySelector('.dlg-body');const y=sc?sc.scrollTop:0;openDlg(editorHTML());const nb=dlg.querySelector('.dlg-body');if(nb)nb.scrollTop=y;previews();}
+function applyEdText(){
+  const r=parseMany($('#ed-text').value);const box=$('#ed-msg');
+  if(!r.chars.length){box.innerHTML=r.msgs.map(m=>`<li>${esc(m)}</li>`).join('')||'<li>Testo vuoto.</li>';return false;}
+  const id=ED.d.id;ED.d=normChar({...r.chars[0],id});
+  if(r.msgs.length)toast(r.msgs[0]);
+  return true;
+}
+
+/* ---------- eventi ---------- */
+function act(a,el){
+  const id=el.dataset.id,C=S.combat;
+  switch(a){
+    case'new':openEditor(newChar(),true);return;
+    case'import':openImport();return;
+    case'edit':{const c=S.chars.find(x=>x.id===id);if(c)openEditor(c,false);return;}
+    case'dup':{const c=S.chars.find(x=>x.id===id);if(c){const d=normChar(clone(c));d.id=uid();d.name+=' (copia)';[...d.weapons,...d.armors,...d.spells].forEach(x=>x.id=uid());S.chars.splice(S.chars.indexOf(c)+1,0,d);toast('Scheda duplicata');}break;}
+    case'del':pendingDel=id;break;
+    case'del-yes':S.chars=S.chars.filter(x=>x.id!==id);pendingDel=null;toast('Scheda eliminata');break;
+    case'copytext':{const c=S.chars.find(x=>x.id===id);if(c)copyText(c.name,toText(c));return;}
+    case'tofight':addCombatants(id,1,'auto');toast('Aggiunto allo scontro');break;
+    case'dlg-close':closeDlg();return;
+    case'imp-ex':$('#imp-text').value=SAMPLE.split(/^---$/m)[3].trim();return;
+    case'imp-do':{
+      const r=parseMany($('#imp-text').value);
+      if(!r.chars.length){$('#imp-msg').innerHTML=(r.msgs.length?r.msgs:['Nessuna scheda trovata. Ogni scheda deve avere almeno la riga NOME.']).map(m=>`<li>${esc(m)}</li>`).join('');return;}
+      S.chars.push(...r.chars);closeDlg();toast(`${r.chars.length} ${r.chars.length===1?'scheda importata':'schede importate'}${r.msgs.length?`, ${r.msgs.length} avvisi`:''}`);
+      if(r.msgs.length)addLog('Avvisi di importazione: '+r.msgs.map(esc).join(' '),'warn');
+      break;
+    }
+    case'ed-mode':{
+      const m=el.dataset.mode;if(m===ED.mode)return;
+      if(ED.mode==='text'&&!applyEdText())return;
+      ED.mode=m;redrawEditor();return;
+    }
+    case'ed-apply':if(applyEdText()){ED.mode='form';redrawEditor();}return;
+    case'ed-save':{
+      if(ED.mode==='text'&&!applyEdText())return;
+      const D=ED.d;if(!String(D.name).trim()){toast('Serve un nome per la scheda');return;}
+      D.hp=+D.hp||0;D.hpMax=Math.max(+D.hpMax||0,1);D.prof=+D.prof||0;
+      const i=S.chars.findIndex(x=>x.id===D.id);if(i>=0)S.chars[i]=D;else S.chars.push(D);
+      closeDlg();toast('Scheda salvata');break;
+    }
+    case'add-w':{
+      const name=$('#nw-name').value.trim();if(!name){toast('Dai un nome all’arma');return;}
+      const st=$('#nw-stat').value,fx=parseInt($('#nw-fixed').value,10);const d=parseDmg($('#nw-dmg').value||'1d4');
+      if(!d){toast('Dadi di danno non validi. Esempio: 1d8 o 2d6+3');return;}
+      ED.d.weapons.push({id:uid(),name,stat:st==='fisso'?'':st,fixed:st==='fisso'?(isNaN(fx)?0:fx):null,dmg:d.dmg,dtype:$('#nw-type').value.trim()||d.dtype,prof:$('#nw-prof').checked,magic:parseInt($('#nw-magic').value,10)||0});
+      redrawEditor();return;
+    }
+    case'add-a':{
+      const name=$('#na-name').value.trim(),ac=parseInt($('#na-ac').value,10);
+      if(!name||isNaN(ac)){toast('Servono nome e CA');return;}
+      ED.d.armors.push({id:uid(),name,ac,kind:$('#na-kind').value,equipped:true});redrawEditor();return;
+    }
+    case'add-s':{
+      const name=$('#ns-name').value.trim();if(!name){toast('Dai un nome all’incantesimo');return;}
+      const raw=$('#ns-dmg').value.trim();let dmg='',dt=$('#ns-type').value.trim();
+      if(raw){const d=parseDmg(raw);if(!d){toast('Dadi non validi. Esempio: 8d6 o 1d8+mod');return;}dmg=d.dmg;dt=dt||d.dtype;}
+      ED.d.spells.push({id:uid(),name,level:Math.max(0,Math.min(9,parseInt($('#ns-level').value,10)||0)),kind:$('#ns-kind').value,save:$('#ns-save').value,dmg,dtype:dt,half:$('#ns-half').checked,targets:Math.max(1,parseInt($('#ns-targets').value,10)||1)});
+      redrawEditor();return;
+    }
+    case'rm-item':{const k={w:'weapons',a:'armors',s:'spells'}[el.dataset.kind];ED.d[k]=ED.d[k].filter(x=>x.id!==id);redrawEditor();return;}
+
+    case'cb-add':{const q=Math.max(1,Math.min(30,parseInt($('#add-qty').value,10)||1));addCombatants($('#add-char').value,q,$('#add-team').value);break;}
+    case'cb-team':{const cb=cbById(id);if(cb)cb.team=cb.team==='A'?'B':'A';break;}
+    case'cb-del':{const i=C.cbs.findIndex(x=>x.cid===id);if(i>=0){C.cbs.splice(i,1);if(C.idx>=C.cbs.length)C.idx=0;else if(i<C.idx)C.idx--;}break;}
+    case'init':rollInitiative();break;
+    case'next':nextTurn();break;
+    case'auto':{
+      if(!C.cbs.length)return;if(!C.started)rollInitiative();
+      const cb=C.cbs[C.idx];if(cb.status==='morto'||cb.status==='stabile'){nextTurn();break;}
+      aiTurn(liveCtx(),cb);if(!checkEnd())nextTurn();break;
+    }
+    case'fight':fightToEnd();break;
+    case'reset':C.cbs.forEach(cb=>{cb.hp=cb.c.hp;cb.status='ok';cb.ds={s:0,f:0};cb.slots={...cb.c.slots};});C.idx=0;C.round=1;C.started=false;C.last=null;addLog('PF, slot e stato ripristinati. Tira l’iniziativa per ricominciare.','round');break;
+    case'clear':pendingData='clear';break;
+    case'clear-yes':S.combat=emptyCombat();pendingData=null;S.simOut='';break;
+    case'clearlog':C.log=[];break;
+    case'tg':{const t=C.sel.targets;const i=t.indexOf(id);if(i>=0)t.splice(i,1);else t.push(id);break;}
+    case'do':{
+      const actor=cbById(C.sel.actor);const ac=listActions(actor).find(a=>a.key===C.sel.action);if(!ac)return;
+      const tg=C.sel.targets.map(cbById).filter(Boolean);
+      if(!tg.length&&ac.eff!=='altro'){toast('Scegli almeno un bersaglio');return;}
+      const md=$('#in-dmg')?$('#in-dmg').value.trim():'';
+      const manual=md?(md.startsWith('=')?{fixed:parseInt(md.slice(1),10)||0}:{vals:nums(md)}):null;
+      const d20v=$('#in-d20')?nums($('#in-d20').value):null;
+      performAction(liveCtx(),actor,ac,tg,{adv:C.sel.adv||'normale',d20:d20v,dmg:manual,defType:C.sel.def||'auto',
+        defD20:ac.eff==='ts'?d20v:($('#in-def')?nums($('#in-def').value):null),defAdv:!!($('#in-defadv')&&$('#in-defadv').checked)});
+      checkEnd();break;
+    }
+    case'ds':{const cb=cbById(C.sel.actor);if(cb){deathSave(liveCtx(),cb,nums($('#in-ds').value));}break;}
+    case'sim':{const b=el;b.disabled=true;b.textContent='Simulazione in corso…';setTimeout(()=>{simulate(+$('#sim-n').value);save();render();},30);return;}
+
+    case'r-5e':S.rules={...DEF_RULES};toast('Regole di D&D 5e ripristinate');break;
+    case'r-dyn':S.rules={...DYN_RULES};toast('Combattimento dinamico attivo');break;
+    case'r-save':S.myPreset={...S.rules};toast('Preset salvato');break;
+    case'r-load':if(S.myPreset){S.rules={...DEF_RULES,...S.myPreset};toast('Preset caricato');}break;
+
+    case'bk-export':$('#bk').value=JSON.stringify({chars:S.chars,rules:S.rules,myPreset:S.myPreset,houseNotes:S.houseNotes},null,1);return;
+    case'bk-text':$('#bk').value=S.chars.map(toText).join('\n---\n');return;
+    case'bk-copy':{const v=$('#bk').value;if(!v){toast('Prima mostra il backup o le schede');return;}copyText('Backup',v);return;}
+    case'bk-import':{
+      const v=$('#bk').value.trim();if(!v){toast('Incolla prima il backup');return;}
+      try{const o=JSON.parse(v);if(!Array.isArray(o.chars))throw 0;S.chars=o.chars.map(normChar);S.rules={...DEF_RULES,...o.rules};S.myPreset=o.myPreset||null;S.houseNotes=o.houseNotes||'';toast('Backup importato');}
+      catch(e){const r=parseMany(v);if(r.chars.length){S.chars.push(...r.chars);toast(`${r.chars.length} schede importate dal testo`);}else{toast('Non riconosco questo testo come backup né come schede');return;}}
+      break;
+    }
+    case'samples':pendingData='samples';break;
+    case'samples-yes':S.chars.push(...parseMany(SAMPLE).chars);pendingData=null;toast('Schede di esempio aggiunte');break;
+    case'wipe':pendingData='wipe';break;
+    case'wipe-yes':S={chars:[],rules:{...DEF_RULES},combat:emptyCombat(),myPreset:null,houseNotes:'',simOut:''};pendingData=null;toast('Tutto cancellato');break;
+    default:return;
+  }
+  if(!a.endsWith('-yes')&&a!=='del'&&a!=='clear'&&a!=='samples'&&a!=='wipe'){pendingDel=null;pendingData=null;}
+  save();render();
+}
+document.addEventListener('click',e=>{
+  const nb=e.target.closest('nav.tabs button');
+  if(nb){TAB=nb.dataset.tab;pendingDel=null;pendingData=null;history.replaceState(null,'','#'+TAB);render();window.scrollTo(0,0);return;}
+  const b=e.target.closest('[data-act]');if(b)act(b.dataset.act,b);
+});
+dlg.addEventListener('cancel',()=>{ED=null;});
+function onField(e){
+  const t=e.target;
+  if(ED&&dlg.contains(t)){
+    const D=ED.d;
+    if(t.dataset.f){const f=t.dataset.f;D[f]=['hp','hpMax','prof'].includes(f)?(parseInt(t.value,10)||0):t.value;previews();return;}
+    if(t.dataset.stat){D.stats[t.dataset.stat]=parseInt(t.value,10)||0;const o=$('#mod-'+t.dataset.stat);if(o)o.textContent=sgn(mod(D.stats[t.dataset.stat]));previews();return;}
+    if(t.dataset.save){const s=t.dataset.save;D.saves=D.saves.filter(x=>x!==s);if(t.checked)D.saves.push(s);return;}
+    if(t.dataset.slot){D.slots[t.dataset.slot]=Math.max(0,parseInt(t.value,10)||0);return;}
+    if(t.dataset.list){D[t.dataset.list]=splitList(t.value);return;}
+    if(t.dataset.eq){const a=D.armors.find(x=>x.id===t.dataset.eq);if(a)a.equipped=t.checked;previews();return;}
+  }
+}
+document.addEventListener('input',e=>{onField(e);if(e.target.id==='house-notes'){S.houseNotes=e.target.value;save();}});
+document.addEventListener('change',e=>{
+  const t=e.target;onField(e);
+  if(t.dataset.rule){
+    const k=t.dataset.rule,d=DEF_RULES[k];
+    S.rules[k]=typeof d==='boolean'?t.checked:typeof d==='number'?(parseFloat(t.value)||0):t.value;
+    save();render();return;
+  }
+  if(t.dataset.cbf){
+    const cb=cbById(t.dataset.id);if(!cb)return;const v=parseInt(t.value,10)||0;
+    if(t.dataset.cbf==='init'){cb.init=v;if(S.combat.started)sortByInit();}
+    else{cb.hp=Math.max(0,Math.min(cb.hpMax,v));
+      if(cb.hp>0){cb.status='ok';cb.ds={s:0,f:0};}
+      else if(cb.status==='ok'){cb.status=cb.c.type==='PG'&&S.rules.deathSaves?'terra':'morto';}
+      addLog(`PF di ${esc(cb.name)} impostati a ${cb.hp}.`);}
+    save();render();return;
+  }
+  if(t.dataset.sel){
+    const sel=S.combat.sel,k=t.dataset.sel;
+    if(k==='actor'){sel.actor=t.value;sel.action=null;const a=cbById(t.value);sel.targets=a?defaultTarget(a):[];}
+    else if(k==='action'){
+      sel.action=t.value;const actor=cbById(sel.actor);const ac=listActions(actor).find(x=>x.key===t.value);
+      if(ac&&ac.eff==='cura')sel.targets=[actor.cid];
+      else if(sel.targets.length===1&&sel.targets[0]===sel.actor)sel.targets=defaultTarget(actor);
+    }
+    else if(k==='def')sel.def=t.value;
+    else sel.adv=t.value;
+    save();render();
+  }
+});
+
+load();
+const h=location.hash.slice(1);if(['schede','scontro','regole','dati'].includes(h))TAB=h;
+window.addEventListener('hashchange',()=>{const x=location.hash.slice(1);if(['schede','scontro','regole','dati'].includes(x)&&x!==TAB){TAB=x;render();}});
+render();
+</script>
+</body>
+</html>
