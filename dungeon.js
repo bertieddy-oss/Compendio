@@ -295,7 +295,11 @@ var DUNGEON = (function () {
           <label class="f">Dungeon salvati<select id="dg-maps"></select></label>
           <label class="f">Nome<input type="text" id="dg-name" maxlength="80"></label>
           <div class="btnrow"><button class="btn small" data-a="new">Nuova vuota</button><button class="btn small" data-a="dup">Duplica</button><button class="btn small" data-a="del">Elimina</button></div>
-          <div class="btnrow"><label class="f">Mappe pronte<select id="dg-ready"><option value="citta-fortificata.json">Città fortificata · Pietralta</option><option value="citta-murata-base.json">Città murata · base da completare</option></select></label><button class="btn small" data-a="ready">Apri</button></div>
+          <details class="more"><summary><span>Mappa scritta da Claude</span></summary>
+            <p class="hint">Chiedi a Claude una mappa «nel formato del compendio», incolla qui il testo che ti dà e premi «Crea mappa». Diventa una nuova mappa che puoi modificare come le altre.</p>
+            <label class="f">Testo della mappa<textarea id="dg-txt" rows="6" spellcheck="false" placeholder="MAPPA: Cripta del lich&#10;LEGENDA:&#10;# = stanza #8C5A3C&#10;. = corridoio #E8E0D0&#10;GRIGLIA:&#10;###...###"></textarea></label>
+            <div class="btnrow"><button class="btn small primary" data-a="txt">Crea mappa</button><button class="btn small" data-a="rules">Copia le regole del formato</button></div>
+          </details>
           <label class="f">Legenda e note<textarea id="dg-notes" rows="5" placeholder="1. Locanda del Cinghiale…  Si stampa nell'ultima pagina del PDF."></textarea></label>
           <details class="more" open><summary><span>Dimensioni della mappa</span></summary>
             <div class="two"><label class="f">Formato in fogli A4<select id="dg-fmt"><option value="">Personalizzato</option><option value="1">1 foglio</option><option value="2">2 × 2 fogli</option><option value="3">3 × 3 fogli</option><option value="4">4 × 4 fogli</option></select></label>
@@ -417,9 +421,17 @@ var DUNGEON = (function () {
         const ta = root.querySelector('#dg-notes'); if (ta) ta.value = cur.notes;
         commit(); H.toast('Numeri tolti: le aree restano con i loro colori. Annulla per tornare indietro.');
       }
-      else if (a === 'ready') {
-        const f = root.querySelector('#dg-ready').value;
-        fetch(f).then(r => { if (!r.ok) throw new Error(); return r.blob(); }).then(b => importJson(new File([b], f))).catch(() => H.toast('Non riesco ad aprire la mappa pronta.'));
+      else if (a === 'txt') {
+        const ta = root.querySelector('#dg-txt'), r = parseText(ta.value);
+        if (r.error) { H.toast(r.error); return; }
+        maps.unshift(r.map); switchTo(r.map); ta.value = '';
+        H.toast(`«${r.map.name}» creata (${r.map.w}×${r.map.h})` + (r.warn ? ': ' + r.warn : '.'));
+      }
+      else if (a === 'rules') {
+        const ta = root.querySelector('#dg-txt');
+        const done = () => H.toast('Regole copiate: incollale nella chat con Claude insieme alla tua richiesta.');
+        const fallback = () => { if (!ta.value.trim()) { ta.value = RULES; ta.focus(); ta.select(); H.toast('Non posso copiare da qui: ho messo le regole nel riquadro, selezionale e copiale.'); } else H.toast('Non posso copiare da qui: svuota il riquadro e riprova.'); };
+        try { navigator.clipboard.writeText(RULES).then(done, fallback); } catch (e) { fallback(); }
       }
       else if (a === 'resize') {
         const [w, h] = dims(); if (w === cur.w && h === cur.h) { H.toast('La mappa ha già queste dimensioni.'); return; }
@@ -588,6 +600,73 @@ var DUNGEON = (function () {
       H.toast('Non riesco a creare il PDF qui: ti mostro l\'immagine da salvare.'); showImage(renderCanvas(Math.max(8, Math.min(40, Math.floor(6000 / Math.max(cur.w, cur.h))))), 'Mappa da stampare');
     } finally { btn.disabled = false; btn.textContent = old; }
   }
+  // ---- mappe scritte a testo (formato del compendio) ----
+  const RULES = `FORMATO MAPPA DEL COMPENDIO (generatore di dungeon)
+Scrivi la mappa come testo semplice, in questo ordine:
+
+MAPPA: nome della mappa
+SCALA: 1,5 | 3 | 5 | 10   (metri per casella; se manca: 1,5)
+MURI: sì | no   (sì = muro tra aree vicine di colore diverso)
+LEGENDA:
+<simbolo> = <tipo> <colore>
+GRIGLIA:
+<una riga di testo per ogni riga di caselle>
+NOTE:
+<testo libero fino alla fine: si stampa nell'ultima pagina del PDF>
+
+Tipi: "stanza" (numerata in automatico), "area" (senza numero), "corridoio" (anche "strada"), "vuoto".
+Colore: esadecimale #RRGGBB; se manca uso un colore standard per il tipo.
+Simbolo: un solo carattere, non una cifra e non uno spazio. Il punto, lo spazio e i caratteri non in legenda sono caselle vuote, salvo che la legenda assegni il punto a un tipo.
+Ripetizioni: un numero davanti a un simbolo lo ripete (12# = dodici #). Una riga "x5" dopo una riga della griglia la ripete altre 4 volte (5 in tutto).
+Larghezza = la riga più lunga (le più corte si completano con vuoto). Dimensioni da 5 a 200 caselle per lato.
+Numerazione: le stanze sono le aree "stanza" collegate dello stesso colore (con MURI: sì) di almeno 4 caselle, numerate dall'alto verso il basso e da sinistra a destra; nelle NOTE usa la stessa numerazione.
+Fogli A4 orizzontali con casella da 0,5 cm: 1 foglio = 55×36, 2×2 = 110×72, 3×3 = 165×108.`;
+  const KIND = { stanza: 's', area: 'e', corridoio: 'c', strada: 'c', vuoto: '' };
+  const DEF = { s: '#C9B48A', e: '#D9CBB0', c: '#E8E0D0' };
+  function parseText(txt) {
+    txt = String(txt || '').replace(/\r/g, '').trim();
+    if (!txt) return { error: 'Incolla prima il testo della mappa.' };
+    if (txt[0] === '{') { try { const o = JSON.parse(txt); return fromObj(o); } catch (e) { return { error: 'Il testo sembra JSON ma non è valido.' }; } }
+    const lines = txt.split('\n'); let sec = '', name = 'Mappa da testo', sc = 1.5, iw = false; const leg = {}, rows = [], notes = []; let bad = 0;
+    for (const raw of lines) {
+      const line = raw.replace(/\s+$/, ''), m = /^\s*(MAPPA|SCALA|MURI|LEGENDA|GRIGLIA|NOTE)\s*:\s*(.*)$/i.exec(sec === 'NOTE' ? '' : line);
+      if (m) {
+        const k = m[1].toUpperCase(), v = m[2].trim();
+        if (k === 'MAPPA') name = v.slice(0, 80) || name;
+        else if (k === 'SCALA') { const n = parseFloat(v.replace(',', '.')); if ([1.5, 3, 5, 10].includes(n)) sc = n; }
+        else if (k === 'MURI') iw = /^(s[iì]|yes|1|vero)/i.test(v);
+        else { sec = k; if (k === 'NOTE' && v) notes.push(v); }
+        continue;
+      }
+      if (sec === 'LEGENDA') {
+        const l = /^\s*(\S)\s*=\s*(stanza|area|corridoio|strada|vuoto)\b\s*(#[0-9a-f]{6})?/i.exec(line);
+        if (l && !/\d/.test(l[1])) { const k = KIND[l[2].toLowerCase()]; leg[l[1]] = k ? k + (l[3] || DEF[k]).toUpperCase() : ''; }
+        else if (line.trim()) bad++;
+      } else if (sec === 'GRIGLIA') {
+        const rep = /^\s*[x×]\s*(\d+)\s*$/i.exec(line);
+        if (rep && rows.length) { const n = Math.min(+rep[1], 200); for (let i = 1; i < n; i++) rows.push(rows[rows.length - 1]); continue; }
+        if (!line.trim() && !rows.length) continue;
+        const row = []; const re = /(\d+)?(\D)/g; let t;
+        while ((t = re.exec(line)) && row.length <= 200) { const n = Math.min(t[1] ? +t[1] : 1, 200); for (let i = 0; i < n; i++) row.push(t[2]); }
+        rows.push(row);
+      } else if (sec === 'NOTE') notes.push(raw);
+    }
+    while (rows.length && !rows[rows.length - 1].some(c => leg[c])) rows.pop();
+    if (!rows.length) return { error: 'Manca la sezione GRIGLIA, oppure nessun simbolo della griglia è nella LEGENDA.' };
+    const h = rows.length, w = Math.max(...rows.map(r => r.length));
+    if (w < 5 || h < 5 || w > 200 || h > 200) return { error: `La griglia è ${w}×${h}: servono da 5 a 200 caselle per lato.` };
+    const cells = []; for (const r of rows) for (let x = 0; x < w; x++) cells.push(leg[r[x]] || '');
+    const map = { id: uid(), name, w, h, cells, sc, iw, notes: notes.join('\n').trim().slice(0, 20000) };
+    const warn = [bad ? `${bad} righe della legenda non capite` : '', rows.some(r => r.length !== w) ? 'righe più corte completate con caselle vuote' : ''].filter(Boolean).join('; ');
+    return { map, warn };
+  }
+  function fromObj(o) {
+    const w = +o.w, h = +o.h;
+    if (!Array.isArray(o.cells) || !(w >= 5 && w <= 200 && h >= 5 && h <= 200) || o.cells.length !== w * h) return { error: 'Questo testo non è una mappa del compendio.' };
+    const cells = o.cells.map(v => (typeof v === 'string' && /^[sce]#[0-9a-f]{6}$/i.test(v)) ? v : '');
+    return { map: { id: uid(), name: String(o.name || 'Mappa').slice(0, 80), w, h, cells, sc: [1.5, 3, 5, 10].includes(+o.sc) ? +o.sc : 1.5, iw: !!o.iw, notes: String(o.notes || '').slice(0, 20000) } };
+  }
+
   async function importJson(file) {
     if (!file) return;
     try {
