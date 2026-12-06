@@ -223,7 +223,7 @@ Le righe vuote e quelle che cominciano con # vengono ignorate.`;
         <div class="two"><label class="f">Nuovo party<select id="pa-newkind">${Object.entries(KINDS).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></label><button class="btn primary pa-new" id="pa-new">Crea</button></div>
         <div id="pa-list"></div></div>
         <details class="panel more"><summary><span>Importa party da testo</span></summary><div class="gen-form">
-          <p class="hint">Incolla il testo dei party che ti ha scritto Claude: ogni party diventa un party salvato. Puoi incollarne quanti vuoi insieme.</p>
+          <p class="hint">Incolla il testo dei party che ti ha scritto Claude: ogni party diventa un party salvato. Puoi incollarne quanti vuoi insieme. Un party con lo stesso nome di uno già salvato lo sostituisce.</p>
           <label class="f">Testo<textarea id="pa-txt" rows="7" spellcheck="false" placeholder="PARTY: Mostri 1&#10;TIPO: nemici&#10;8 Ghoul&#10;3 Ghast"></textarea></label>
           <div class="btnrow"><button class="btn small primary" id="pa-imp">Importa</button><button class="btn small" id="pa-rules">Copia le regole del formato</button></div>
         </div></details></div>
@@ -249,8 +249,10 @@ Le righe vuote e quelle che cominciano con # vengono ignorate.`;
       if (b.id === 'pa-imp') {
         const ta = root.querySelector('#pa-txt'), r = parseParties(ta.value);
         if (!r.parties.length) { C.toast('Non trovo nessuna riga «PARTY: nome».'); return; }
+        const names = new Set(r.parties.map(x => x.name.toLowerCase())), before = S.parties.length;
+        S.parties = S.parties.filter(x => !names.has(x.name.toLowerCase())); const rep = before - S.parties.length;
         S.parties.unshift(...r.parties); S.cur = r.parties[0].id; save(); draw(); ta.value = '';
-        C.toast(`${r.parties.length} party importati` + (r.miss.length ? `. Non trovati nel bestiario: ${[...new Set(r.miss)].slice(0, 6).join(', ')}` : ''));
+        C.toast(`${r.parties.length} party importati` + (rep ? ` (${rep} con lo stesso nome sostituiti)` : '') + (r.miss.length ? `. Non trovati nel bestiario: ${[...new Set(r.miss)].slice(0, 6).join(', ')}` : ''));
         return;
       }
       if (b.id === 'pa-rules') {
