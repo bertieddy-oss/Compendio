@@ -73,17 +73,22 @@ var INCONTRI = (function () {
     const S = forgia(); let list = [];
     const team = (S.combat && S.combat.cbs || []).filter(x => x.team === 'A');
     let manual = st.src === 'manuale';
-    if (!manual) {
+    const pp = /^party:/.test(st.src) ? (C.partyStore().parties.find(x => 'party:' + x.id === st.src) || null) : null;
+    if (pp) {
+      pp.members.forEach(m => { for (let j = 0; j < (m.q || 1); j++) list.push({ id: `${pp.id}.${m.id}.${j}`, name: m.q > 1 ? `${m.name} ${j + 1}` : m.name, c: m.c, hp: m.c.hpMax }); });
+      list = list.map(p => Object.assign(p, { lv: st.lv[p.id] || levelOf(p.c), ac: acOf(p.c), on: !st.off[p.id] }));
+    } else if (!manual) {
       if (st.src === 'scontro' && team.length) list = team.map(x => ({ id: x.cid, name: x.name, c: x.c, hp: x.hpMax || x.c.hpMax }));
       else list = S.chars.filter(c => c.type === 'PG').map(c => ({ id: c.id, name: c.name, c, hp: c.hpMax }));
       list = list.map(p => Object.assign(p, { lv: st.lv[p.id] || levelOf(p.c), ac: acOf(p.c), on: !st.off[p.id] }));
     }
     const fallback = !manual && !list.length;
+    if (pp && fallback) manual = true;
     if (manual || fallback) {
       const n = clamp(+st.mn || 4, 1, 10), lv = clamp(+st.ml || 3, 1, 20), t = typical(lv);
       list = Array.from({ length: n }, (_, i) => ({ id: 'm' + i, name: `Personaggio ${i + 1}`, manual: true, lv, ac: t.ac, hp: t.hp, on: true, c: { cls: 'valori tipici', stats: { DES: 12 } }, best: { v: t.dpr, n: 'valori tipici' } }));
     }
-    return { list, manual: manual || fallback, fallback, fromCombat: !manual && st.src === 'scontro' && team.length > 0, teamLen: team.length };
+    return { list, party: pp, manual: manual || fallback, fallback, fromCombat: !manual && st.src === 'scontro' && team.length > 0, teamLen: team.length };
   }
 
   /* ---------- mostri dell'incontro ---------- */
@@ -100,9 +105,28 @@ var INCONTRI = (function () {
   }
   const encItems = () => st.enc.map(e => {
     if (e.custom) return Object.assign({}, e, { xp: C.XP[e.cr] || 0, hpN: +e.hp || 1, acN: +e.ac || 13 });
-    const m = M[e.i]; if (!m) return null;
-    return { i: e.i, q: e.q, n: m.n, cr: m.cr, xp: C.XP[m.cr] || 0, hpN: parseInt(m.hp, 10) || 1, acN: parseInt(m.ac, 10) || 10, dex: m.ab[1], m };
+    const i = e.mn ? M.findIndex(x => x.n === e.mn) : e.i, m = M[i]; if (!m) return null;
+    return { i, q: e.q, n: m.n, cr: m.cr, xp: C.XP[m.cr] || 0, hpN: parseInt(m.hp, 10) || 1, acN: parseInt(m.ac, 10) || 10, dex: m.ab[1], m };
   }).filter(Boolean);
+
+  function srcOptions() {
+    const ps = C.partyStore().parties.filter(p => p.kind !== 'nemici');
+    return `<option value="scontro">Gruppo dello scontro in corso</option><option value="pg">Tutti i PG delle schede</option><option value="manuale">Manuale (numero e livello)</option>`
+      + (ps.length ? `<optgroup label="Party salvati">${ps.map(p => `<option value="party:${E(p.id)}">${E(p.name)}</option>`).join('')}</optgroup>` : '');
+  }
+  function saveEnemies() {
+    const items = encItems(); if (!items.length) return;
+    const members = items.map(x => {
+      if (x.custom) {
+        const c = C.blankChar({ name: x.n, type: 'Mostro', hp: x.hpN, hpMax: x.hpN, acMode: String(x.acN), stats: { FOR: 10, DES: +x.dex || 10, COS: 10, INT: 10, SAG: 10, CAR: 10 } });
+        if (+x.dpr) c.weapons.push({ id: Math.random().toString(36).slice(2, 10), name: 'Attacco', stat: '', fixed: +x.atk || 3, dmg: String(Math.round(+x.dpr)), dtype: '', prof: true, magic: 0 });
+        return { id: Math.random().toString(36).slice(2, 10), name: x.n, src: 'incontro', q: x.q, cr: x.cr, c };
+      }
+      return { id: Math.random().toString(36).slice(2, 10), name: x.n, src: 'mostro', mn: x.m.n, cr: x.m.cr || '', q: x.q, c: C.monsterToChar(x.m) };
+    });
+    const nm = (root.querySelector('#in-pname').value.trim() || items.map(x => (x.q > 1 ? x.q + ' ' : '') + x.n).join(', ')).slice(0, 60);
+    if (C.partyAdd({ id: Math.random().toString(36).slice(2, 10), name: nm, kind: 'nemici', notes: '', sameInit: st.sameInit, members })) { root.querySelector('#in-pname').value = ''; C.toast(`Party di nemici «${nm}» salvato: lo trovi in Strumenti › Party`); }
+  }
 
   /* ---------- calcolo e disegno ---------- */
   function compute() {
@@ -148,7 +172,7 @@ var INCONTRI = (function () {
   function draw() {
     const R = compute(); const P = R.P;
     // party
-    const manualBox = P.manual ? `<div class="manual">${P.fallback ? '<p class="hint"><b>Nella Forgia non ci sono personaggi</b>, quindi uso un party manuale con valori tipici. Puoi sceglierlo qui, oppure aggiungere i PG nella Forgia e toccare «Aggiorna».</p>' : ''}
+    const manualBox = P.manual ? `<div class="manual">${P.fallback ? (/^party:/.test(st.src) ? '<p class="hint"><b>Il party scelto è vuoto o non esiste più</b>, quindi uso un party manuale con valori tipici.</p>' : '<p class="hint"><b>Nella Forgia non ci sono personaggi</b>, quindi uso un party manuale con valori tipici. Puoi sceglierlo qui, oppure aggiungere i PG nella Forgia e toccare «Aggiorna».</p>') : ''}
       <div class="btnrow"><label class="f">Personaggi<input type="number" id="in-mn" min="1" max="10" value="${clamp(+st.mn || 4, 1, 10)}"></label><label class="f">Livello<input type="number" id="in-ml" min="1" max="20" value="${clamp(+st.ml || 3, 1, 20)}"></label></div></div>` : '';
     root.querySelector('#in-party').innerHTML = manualBox + (P.manual ? `<div class="tiles"><div><b>${R.pcs.length}</b><span>personaggi</span></div><div><b>${R.pcs.length ? R.pcs[0].lv : '—'}</b><span>livello</span></div><div><b>${fmtN(R.pHp)}</b><span>PF totali (tipici)</span></div><div><b>${R.pcs.length ? R.pcs[0].ac : '—'}</b><span>CA tipica</span></div><div><b>${fmtN(R.pDpr)}</b><span>danni per round (tipici)</span></div></div>` : P.list.length ? `
       <div class="tiles"><div><b>${R.pcs.length}</b><span>personaggi</span></div><div><b>${R.pcs.length ? (R.pcs.reduce((s, p) => s + p.lv, 0) / R.pcs.length).toFixed(1).replace('.', ',') : '—'}</b><span>livello medio</span></div>
@@ -158,7 +182,7 @@ var INCONTRI = (function () {
         ${P.list.map(p => `<tr class="${p.on ? '' : 'off'}"><td><input type="checkbox" data-on="${E(p.id)}" ${p.on ? 'checked' : ''} aria-label="Includi ${E(p.name)}"></td><td>${E(p.name)}<small>${E(p.c.cls || '')}</small></td>
           <td><input type="number" min="1" max="20" value="${p.lv}" data-lv="${E(p.id)}" aria-label="Livello di ${E(p.name)}"></td><td class="n">${p.ac}</td><td class="n">${E(p.hp)}</td>
           <td>${E(p.on && p.best ? p.best.n : '—')}</td><td class="n">${p.on && p.best ? fmtN(p.best.v) : '—'}</td></tr>`).join('')}</tbody></table></div>
-      <p class="hint">${P.fromCombat ? `Party preso dal gruppo dello scontro in corso nella Forgia (${P.teamLen} combattenti).` : 'Party preso dalle schede PG della Forgia.'} Il livello viene letto dalla classe («Guerriera 3»): correggilo qui se serve.</p>`
+      <p class="hint">${P.party ? `Party salvato «${E(P.party.name)}».` : P.fromCombat ? `Party preso dal gruppo dello scontro in corso nella Forgia (${P.teamLen} combattenti).` : 'Party preso dalle schede PG della Forgia.'} Il livello viene letto dalla classe («Guerriera 3»): correggilo qui se serve.</p>`
       : '');
     // incontro
     root.querySelector('#in-enc').innerHTML = R.items.length ? `<div class="scroll"><table class="pt"><thead><tr><th>Mostro</th><th>GS</th><th>PE</th><th>Quanti</th><th></th></tr></thead><tbody>
@@ -170,7 +194,7 @@ var INCONTRI = (function () {
       ${R.pcs.length ? meter(R) : '<p class="hint">Serve almeno un personaggio nel party per calcolare la difficoltà.</p>'}
       <h4>Come andrà lo scontro</h4>${battle(R)}`;
     root.querySelectorAll('[data-w]').forEach(el => { el.style.setProperty('--w', el.dataset.w + '%'); });
-    root.querySelector('#in-send').disabled = !R.items.length;
+    root.querySelector('#in-send').disabled = !R.items.length; root.querySelector('#in-psave').disabled = !R.items.length;
   }
 
   /* ---------- calcolatore GS ---------- */
@@ -205,7 +229,7 @@ var INCONTRI = (function () {
     const fm = forgia().chars.filter(c => c.type !== 'PG');
     el.innerHTML = `<div class="view-head"><h2>Incontri</h2><p>Quanto è forte il party, quanto è difficile l'incontro e quale GS dare a un mostro tuo. Il party viene dalla Forgia; i mostri dal bestiario.</p></div>
     <div class="inc">
-      <section class="panel"><div class="bar2"><h3>Forza del party</h3><span class="btnrow"><label class="f">Party<select id="in-src"><option value="scontro">Gruppo dello scontro in corso</option><option value="pg">Tutti i PG delle schede</option><option value="manuale">Manuale (numero e livello)</option></select></label><button class="btn small" id="in-reload">Aggiorna</button></span></div>
+      <section class="panel"><div class="bar2"><h3>Forza del party</h3><span class="btnrow"><label class="f">Party<select id="in-src">${srcOptions()}</select></label><button class="btn small" id="in-reload">Aggiorna</button></span></div>
         <div id="in-party"></div></section>
       <section class="panel"><div class="bar2"><h3>Grado di sfida dell'incontro</h3><label class="f">Regole<select id="in-method"><option value="2024">2024 (5.5e)</option><option value="2014">2014 (5e)</option></select></label></div>
         <div class="enc-grid"><div>
@@ -213,7 +237,8 @@ var INCONTRI = (function () {
           <div class="pick" id="in-pick"></div><div id="in-enc"></div>
           <div class="actions"><label class="chk"><input type="checkbox" id="in-same" ${st.sameInit ? 'checked' : ''}> Stessa iniziativa per mostri uguali</label>
             <label class="chk"><input type="checkbox" id="in-withp" ${st.withParty ? 'checked' : ''}> Aggiungi anche il party</label>
-            <button class="btn primary" id="in-send">Aggiungi all'Ordine con iniziativa tirata</button><button class="btn" id="in-forgia">Aggiungi i mostri alla Forgia</button><button class="btn" id="in-clear">Svuota incontro</button></div>
+            <button class="btn primary" id="in-send">Aggiungi all'Ordine con iniziativa tirata</button><button class="btn" id="in-forgia">Aggiungi i mostri alla Forgia</button><button class="btn" id="in-clear">Svuota incontro</button>
+            <div class="btnrow in-save"><label class="f">Nome del party di nemici<input type="text" id="in-pname" maxlength="60" placeholder="es. Banditi del ponte"></label><button class="btn" id="in-psave">Salva come party di nemici</button></div></div>
         </div><div id="in-res" class="res"></div></div></section>
       <section class="panel"><h3>Calcolatore del GS di un mostro</h3>
         <div class="cr-grid"><div class="gen-form">
@@ -249,13 +274,14 @@ var INCONTRI = (function () {
     el.addEventListener('input', e => { if (/^cr-(hp|ac|dpr|atk)$/.test(e.target.id)) crCalc(); });
     el.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
-      if (b.dataset.add) { const i = +b.dataset.add; const ex = st.enc.find(x => x.i === i && !x.custom); if (ex) ex.q++; else st.enc.push({ i, q: 1 }); save(); draw(); q.value = ''; pick.innerHTML = ''; C.toast(`${M[i].n} aggiunto all'incontro`); }
+      if (b.dataset.add) { const i = +b.dataset.add; const ex = st.enc.find(x => !x.custom && (x.mn ? x.mn === M[i].n : x.i === i)); if (ex) ex.q++; else st.enc.push({ i, q: 1 }); save(); draw(); q.value = ''; pick.innerHTML = ''; C.toast(`${M[i].n} aggiunto all'incontro`); }
       else if (b.dataset.q) { const [k, d] = b.dataset.q.split(':').map(Number); const it = st.enc[k]; it.q = Math.max(1, (it.q || 1) + d); save(); draw(); }
       else if (b.dataset.rm) { st.enc.splice(+b.dataset.rm, 1); save(); draw(); }
       else if (b.dataset.mon) { const m = M[+b.dataset.mon]; C.openDlg(m.n, C.monsterHTML(m).replace(/<h2>.*?<\/h2>/, '')); }
       else if (b.id === 'in-reload') { draw(); C.toast('Party aggiornato dalla Forgia'); }
       else if (b.id === 'in-clear') { st.enc = []; save(); draw(); }
       else if (b.id === 'in-send') sendOrdine();
+      else if (b.id === 'in-psave') saveEnemies();
       else if (b.id === 'in-forgia') { const ch = []; encItems().forEach(x => { if (x.custom) return; for (let j = 0; j < x.q; j++) ch.push(C.monsterToChar(x.m, x.q > 1 ? `${x.n} ${j + 1}` : x.n)); }); if (ch.length) C.addToForgia(ch); else C.toast('Solo i mostri del bestiario si possono mandare alla Forgia.'); }
       else if (b.id === 'cr-add') { const r = crCalc(); st.enc.push({ custom: true, n: root.querySelector('#cr-name').value.trim().slice(0, 60) || 'Mostro personalizzato', cr: r.cr, hp: r.hp, ac: r.ac, dpr: r.dpr, atk: r.atk, dex: 10, q: 1 }); save(); draw(); C.toast('Aggiunto all\'incontro'); }
     });
@@ -271,5 +297,5 @@ var INCONTRI = (function () {
     C.addToOrdine(out);
     C.toast(`${out.length} combattenti aggiunti all'Ordine con iniziativa tirata`);
   }
-  return { mount, refresh: () => { if (root && M.length) draw(); } };
+  return { mount, refresh: () => { if (root && M.length) { loadState(); const s = root.querySelector('#in-src'); s.innerHTML = srcOptions(); s.value = st.src; if (s.value !== st.src) { st.src = 'scontro'; s.value = 'scontro'; } draw(); } } };
 })();

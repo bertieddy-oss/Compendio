@@ -313,3 +313,15 @@ pre.fmt{background:var(--sunk);border:1px solid var(--line);padding:10px;font-si
 .zoomb{display:flex;align-items:center;gap:6px}
 .zoomb input[type=range]{width:110px}
 .zoomb #dg-zpct{min-width:3.2em;text-align:right;font-variant-numeric:tabular-nums}
+
+/* ---------- party ---------- */
+.pa-ed{display:grid;gap:12px}
+.pa-ed h4{margin:8px 0 0}
+.pa-add{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+@media(min-width:900px){.pa-add{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.pa-add details{grid-column:1/-1}}
+.pa-use{display:grid;gap:8px}
+.pa-use .btnrow{align-items:flex-end}
+.pa-foot{justify-content:flex-end}
+table.pt input.pa-nm{width:100%;min-width:9em;min-height:36px;padding:4px 6px}
+.pa-new{align-self:end}
+.in-save{align-items:flex-end;width:100%}

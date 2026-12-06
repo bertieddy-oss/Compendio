@@ -210,6 +210,40 @@ function spellToForgia(sp) {
   else s.kind = 'altro';
   return s;
 }
+function npcToChar(n) {
+  return blankChar({
+    name: n.name, type: 'PNG', cls: `${n.clsLabel} ${n.lvl}${n.sub ? ' (' + n.sub + ')' : ''}`, race: n.raceLabel, hp: n.hp, hpMax: n.hp, acMode: n.acMode, prof: n.prof, speed: n.speed,
+    stats: Object.assign({}, n.stats), saves: n.saves.slice(), castStat: n.castStat, slots: Object.assign({}, n.slots), notes: `${n.align}. ${Object.entries(n.persona).map(([k, v]) => k + ': ' + v).join('. ')}`,
+    weapons: n.weapons.map(w => Object.assign({}, w, { id: uid() })), armors: n.armors.map(a => Object.assign({}, a, { id: uid() })), spells: n.fspells.map(s => Object.assign({}, s, { id: uid() }))
+  });
+}
+
+/* ================= party salvati ================= */
+const PARTY_KEY = 'compendio-party-v1';
+const partyStore = () => { const s = STORE.get(PARTY_KEY, null); return s && Array.isArray(s.parties) ? s : { parties: [], cur: null }; };
+function partySave(s) { if (!STORE.set(PARTY_KEY, s)) { toast('Non riesco a salvare i party in questo browser.'); return false; } return true; }
+function partyAdd(p) { const s = partyStore(); s.parties.unshift(p); s.cur = p.id; return partySave(s); }
+// combattenti nel simulatore della Forgia, con l'iniziativa già tirata (entries: {c, name, init, team})
+function addToCombat(entries) {
+  let S = STORE.get(FORGIA_KEY, null);
+  if (!S || !Array.isArray(S.chars)) S = { chars: [] };
+  const C = Object.assign({ cbs: [], idx: 0, round: 1, started: false, log: [], last: null }, S.combat || {});
+  if (!Array.isArray(C.cbs)) C.cbs = [];
+  const names = new Set(C.cbs.map(x => x.name)), act = C.cbs[C.idx];
+  for (const e of entries) {
+    let c = S.chars.find(x => x.name === e.c.name && x.type === e.c.type);
+    if (!c) { c = JSON.parse(JSON.stringify(e.c)); c.id = uid(); S.chars.push(c); }
+    let n = e.name, k = 2; while (names.has(n)) n = `${e.name} ${k++}`; names.add(n);
+    const cc = JSON.parse(JSON.stringify(e.c)); cc.id = c.id;
+    C.cbs.push({ cid: uid(), refId: c.id, c: cc, name: n, team: e.team, hp: cc.hp, hpMax: cc.hpMax, init: e.init, status: 'ok', ds: { s: 0, f: 0 }, slots: Object.assign({}, cc.slots), pre: !C.started });
+  }
+  C.cbs.sort((a, b) => b.init - a.init || mod(b.c.stats.DES) - mod(a.c.stats.DES));
+  if (C.started && act) C.idx = Math.max(0, C.cbs.indexOf(act));
+  S.combat = C;
+  if (!STORE.set(FORGIA_KEY, S)) { toast('Il browser non permette di salvare.'); return false; }
+  reloadTool('forgia'); return true;
+}
+
 const isCombatSpell = sp => /\d+d\d+\s+\w+\s+damage|regains? .*hit points/i.test(sp.x || '');
 
 /* mostro → scheda della Forgia */
@@ -686,13 +720,7 @@ const NPCV = (() => {
     };
     return cur;
   }
-  function toChar(n) {
-    return blankChar({
-      name: n.name, type: 'PNG', cls: `${n.clsLabel} ${n.lvl}${n.sub ? ' (' + n.sub + ')' : ''}`, race: n.raceLabel, hp: n.hp, hpMax: n.hp, acMode: n.acMode, prof: n.prof, speed: n.speed,
-      stats: Object.assign({}, n.stats), saves: n.saves.slice(), castStat: n.castStat, slots: Object.assign({}, n.slots), notes: `${n.align}. ${Object.entries(n.persona).map(([k, v]) => k + ': ' + v).join('. ')}`,
-      weapons: n.weapons.map(w => Object.assign({}, w, { id: uid() })), armors: n.armors.map(a => Object.assign({}, a, { id: uid() })), spells: n.fspells.map(s => Object.assign({}, s, { id: uid() }))
-    });
-  }
+  const toChar = npcToChar;
   function wLine(n, w) { const m = w.stat ? mod(n.stats[w.stat]) : 0; return `${w.name}: ${sgn(m + n.prof + (w.magic || 0))} per colpire, ${w.dmg}${sgn(m + (w.magic || 0)).replace('+0', '')} ${w.dtype}`; }
   function card(n) {
     const cm = n.castStat ? mod(n.stats[n.castStat]) : 0;
@@ -871,10 +899,11 @@ const downloads = () => dlP || (dlP = (window.claude && typeof window.claude.use
 VIEWS.dungeon = { mount: el => DUNGEON.mount(el, { toast, openDlg, esc, STORE, downloads }), refresh: () => DUNGEON.refresh() };
 
 /* ================= scheda del personaggio ================= */
-const COMP = { estimateCR, PERS_KEY, syncCustom, CR_LIST, SIZE, MTYPE, ABIL, DMG, crNum, XP, monsterHTML, monsterToChar, rollInit, addToOrdine, STORE, toast, openDlg, esc, copyText, loadMany, DATA, SKILL, okGroup, raceIt, clsIt, subGroup, SKIP_CF, statOf, DMG_CODE, spellToForgia, spellHTML, bindSpell, fmt, blankChar, addToForgia, downloads };
+const COMP = { PARTY_KEY, partyStore, partySave, partyAdd, addToCombat, npcToChar, reloadTool, estimateCR, PERS_KEY, syncCustom, CR_LIST, SIZE, MTYPE, ABIL, DMG, crNum, XP, monsterHTML, monsterToChar, rollInit, addToOrdine, STORE, toast, openDlg, esc, copyText, loadMany, DATA, SKILL, okGroup, raceIt, clsIt, subGroup, SKIP_CF, statOf, DMG_CODE, spellToForgia, spellHTML, bindSpell, fmt, blankChar, addToForgia, downloads };
 VIEWS.scheda = { mount: el => SCHEDA.mount(el, COMP), refresh: () => SCHEDA.refresh() };
 VIEWS.incontri = { mount: el => INCONTRI.mount(el, COMP), refresh: () => INCONTRI.refresh() };
 VIEWS.personali = { mount: el => PERSONALI.mount(el, COMP), refresh: () => PERSONALI.refresh() };
+VIEWS.party = { mount: el => PARTY.mount(el, COMP), refresh: () => PARTY.refresh() };
 
 /* ================= strumenti incorporati ================= */
 const TOOLS = {
@@ -921,7 +950,7 @@ trButton();
 /* ================= navigazione ================= */
 const main = $('#main');
 const sections = {};
-const ORDER = ['mostri', 'personali', 'incantesimi', 'oggetti', 'classi', 'razze', 'talenti', 'png', 'estrattore', 'nomi', 'dungeon', 'scheda', 'incontri', 'forgia', 'ordine'];
+const ORDER = ['mostri', 'personali', 'incantesimi', 'oggetti', 'classi', 'razze', 'talenti', 'png', 'estrattore', 'nomi', 'dungeon', 'scheda', 'party', 'incontri', 'forgia', 'ordine'];
 let curView = null;
 function route() {
   let h = location.hash.slice(1); if (!ORDER.includes(h)) h = STORE.get('compendio-vista', 'mostri'); if (!ORDER.includes(h)) h = 'mostri';

@@ -742,7 +742,7 @@ function addCombatants(id,qty,team){
 }
 function rollInitiative(){
   const C=S.combat;if(!C.cbs.length)return;
-  C.cbs.forEach(cb=>cb.init=rollInit(cb,S.rules));
+  C.cbs.forEach(cb=>{if(cb.pre)delete cb.pre;else cb.init=rollInit(cb,S.rules);});
   C.cbs.sort((a,b)=>b.init-a.init||mod(b.c.stats.DES)-mod(a.c.stats.DES));
   C.idx=0;C.round=1;C.started=true;
   addLog('Round 1','round');
