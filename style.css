@@ -325,3 +325,9 @@ pre.fmt{background:var(--sunk);border:1px solid var(--line);padding:10px;font-si
 table.pt input.pa-nm{width:100%;min-width:9em;min-height:36px;padding:4px 6px}
 .pa-new{align-self:end}
 .in-save{align-items:flex-end;width:100%}
+.pa-fold{border:1px solid var(--line);background:var(--surface);margin-top:10px}
+.pa-fold>summary{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;cursor:pointer;font-weight:700;min-height:48px}
+.pa-fold>summary small{color:var(--muted);font-weight:400}
+.pa-fold[open]>summary{border-bottom:1px solid var(--line)}
+.pa-fold .saved{margin:8px}
+.pa-fbtn{margin:0 8px 10px}

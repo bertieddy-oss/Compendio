@@ -12,10 +12,10 @@ var PARTY = (function () {
   const sgn = n => (n >= 0 ? '+' : '') + n;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const fmtN = n => Math.round(n).toLocaleString('it-IT');
-  const load = () => { S = C.partyStore(); };
+  const load = () => { S = C.partyStore(); if (!Array.isArray(S.folders)) S.folders = []; if (!S.closed) S.closed = {}; S.parties.forEach(p => { if (p.folder && !S.folders.includes(p.folder)) S.folders.push(p.folder); }); };
   const save = () => C.partySave(S);
   const cur = () => S.parties.find(p => p.id === S.cur) || null;
-  const blank = kind => ({ id: uid(), name: `${KINDS[kind]} ${S.parties.filter(p => p.kind === kind).length + 1}`, kind, notes: '', sameInit: true, members: [] });
+  const blank = (kind, folder) => ({ folder: folder || '', id: uid(), name: `${KINDS[kind]} ${S.parties.filter(p => p.kind === kind).length + 1}`, kind, notes: '', sameInit: true, members: [] });
   function acOf(c) {
     if (c.acMode !== 'auto' && String(c.acMode).trim() !== '' && !isNaN(+c.acMode)) return +c.acMode;
     const dex = mod(c.stats.DES); let base = null; const eq = (c.armors || []).filter(a => a.equipped !== false);
@@ -69,13 +69,20 @@ var PARTY = (function () {
   }
 
   /* ---------- disegno ---------- */
+  function rowHTML(p) {
+    const n = p.members.reduce((s, m) => s + (m.q || 1), 0);
+    return `<button class="row" data-open="${E(p.id)}" aria-current="${p.id === S.cur}"><span><b>${E(p.name)}</b><small>${n} ${n === 1 ? 'membro' : 'membri'}</small></span><span class="badge">${KINDS[p.kind]}</span></button>`;
+  }
   function listHTML() {
-    if (!S.parties.length) return '<p class="empty">Nessun party salvato. Creane uno qui sopra.</p>';
-    return Object.keys(KINDS).map(k => {
-      const ps = S.parties.filter(p => p.kind === k); if (!ps.length) return '';
-      return `<h4>${KINDS[k]}</h4><div class="saved">${ps.map(p => { const n = p.members.reduce((s, m) => s + (m.q || 1), 0);
-        return `<button class="row" data-open="${E(p.id)}" aria-current="${p.id === S.cur}"><span><b>${E(p.name)}</b><small>${n} ${n === 1 ? 'membro' : 'membri'}</small></span><span class="badge">${KINDS[p.kind]}</span></button>`; }).join('')}</div>`;
+    const loose = S.parties.filter(p => !p.folder || !S.folders.includes(p.folder));
+    const folders = S.folders.map((f, i) => {
+      const ps = S.parties.filter(p => p.folder === f);
+      return `<details class="pa-fold" data-fold="${i}" ${S.closed[f] ? '' : 'open'}><summary><span class="pa-fname">${E(f)}</span><small>${ps.length} party</small></summary>
+        <div class="saved">${ps.map(rowHTML).join('') || '<p class="hint">Cartella vuota: scegli questa cartella nel party che vuoi metterci.</p>'}</div>
+        <div class="btnrow pa-fbtn"><button class="btn small" data-newin="${i}">Nuovo party qui</button><button class="btn small" data-fren="${i}">Rinomina</button><button class="btn small" data-fdel="${i}">Elimina cartella</button></div></details>`;
     }).join('');
+    if (!S.parties.length && !S.folders.length) return '<p class="empty">Nessun party salvato. Creane uno qui sopra.</p>';
+    return folders + (loose.length ? `<h4>${S.folders.length ? 'Senza cartella' : 'Party'}</h4><div class="saved">${loose.map(rowHTML).join('')}</div>` : '');
   }
   function editorHTML(p) {
     if (!p) return '<div class="panel"><p class="empty">Scegli un party dall\'elenco o creane uno nuovo.</p></div>';
@@ -86,6 +93,7 @@ var PARTY = (function () {
     const fc = forgiaChars(), sh = sheets(), np = npcs();
     return `<div class="panel pa-ed">
       <div class="two gen-form"><label class="f">Nome del party<input type="text" id="pa-name" maxlength="60" value="${E(p.name)}"></label>
+        <label class="f">Cartella<select id="pa-folder"><option value="">Nessuna cartella</option>${S.folders.map(f => `<option value="${E(f)}" ${f === p.folder ? 'selected' : ''}>${E(f)}</option>`).join('')}</select></label>
         <label class="f">Tipo<select id="pa-kind">${Object.entries(KINDS).map(([k, l]) => `<option value="${k}" ${k === p.kind ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
       <div class="tiles"><div><b>${all.length}</b><span>membri</span></div><div><b>${fmtN(hp)}</b><span>PF totali</span></div><div><b>${all.length ? ac.toFixed(1).replace('.', ',') : '—'}</b><span>CA media</span></div>
         ${p.kind === 'nemici' ? `<div><b>${fmtN(xp)}</b><span>PE (senza moltiplicatori)</span></div>` : `<div><b>${lv ? lv.toFixed(1).replace('.', ',') : '—'}</b><span>livello medio</span></div>`}</div>
@@ -176,6 +184,7 @@ Ogni party comincia con una riga PARTY. Puoi scriverne quanti vuoi uno dopo l'al
 
 PARTY: nome del party
 TIPO: avventurieri | png | nemici   (se manca: nemici)
+CARTELLA: nome della cartella   (facoltativo; scritta prima dei mostri vale per questo party, e comunque per tutti quelli che seguono, finché non ne scrivi un'altra; "CARTELLA:" vuota = nessuna cartella)
 NOTE: testo libero (facoltativo; più righe NOTE si sommano)
 <quantità> <nome del mostro>   (una riga per mostro, es. "8 Ghoul")
 
@@ -185,12 +194,13 @@ es. "2 Guardia della nebbia | PF 30 | CA 14 | DES 12 | GS 2 | ATT +5 1d8+3". Tut
 Le righe vuote e quelle che cominciano con # vengono ignorate.`;
   const KIND_OF = { avventurieri: 'pg', pg: 'pg', png: 'png', nemici: 'nemici', mostri: 'nemici' };
   function parseParties(txt) {
-    const out = [], miss = []; let p = null;
+    const out = [], miss = []; let p = null, folder = '';
     const byName = {}; M.forEach(m => { const k = m.n.toLowerCase(); if (!byName[k] || (byName[k].g !== 'uff' && m.g === 'uff')) byName[k] = m; });
     for (const raw of String(txt || '').replace(/\r/g, '').split('\n')) {
       const line = raw.trim(); if (!line || line[0] === '#') continue;
       let m = /^PARTY\s*:\s*(.+)$/i.exec(line);
-      if (m) { p = { id: uid(), name: m[1].trim().slice(0, 60), kind: 'nemici', notes: '', sameInit: true, members: [] }; out.push(p); continue; }
+      if (m) { p = { id: uid(), name: m[1].trim().slice(0, 60), kind: 'nemici', folder, notes: '', sameInit: true, members: [] }; out.push(p); continue; }
+      if ((m = /^CARTELLA\s*:\s*(.*)$/i.exec(line))) { folder = m[1].trim().slice(0, 40); if (p && !p.members.length) p.folder = folder; continue; }
       if (!p) continue;
       if ((m = /^TIPO\s*:\s*(\S+)/i.exec(line))) { p.kind = KIND_OF[m[1].toLowerCase()] || 'nemici'; continue; }
       if ((m = /^NOTE\s*:\s*(.*)$/i.exec(line))) { p.notes = (p.notes ? p.notes + '\n' : '') + m[1]; continue; }
@@ -221,6 +231,7 @@ Le righe vuote e quelle che cominciano con # vengono ignorate.`;
     el.innerHTML = `<div class="view-head"><h2>Party</h2><p>Crea gruppi di avventurieri, di PNG o di nemici e salvali su questo dispositivo. Poi mandali all'Ordine o al simulatore della Forgia con l'iniziativa già tirata, o usali nel calcolatore degli incontri.</p></div>
       <div class="gen"><div><div class="panel gen-form"><h3>I tuoi party</h3>
         <div class="two"><label class="f">Nuovo party<select id="pa-newkind">${Object.entries(KINDS).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></label><button class="btn primary pa-new" id="pa-new">Crea</button></div>
+        <div class="two"><label class="f">Nuova cartella<input type="text" id="pa-fnew" maxlength="40" placeholder="es. Sotterranei"></label><button class="btn pa-new" id="pa-fadd">Crea cartella</button></div>
         <div id="pa-list"></div></div>
         <details class="panel more"><summary><span>Importa party da testo</span></summary><div class="gen-form">
           <p class="hint">Incolla il testo dei party che ti ha scritto Claude: ogni party diventa un party salvato. Puoi incollarne quanti vuoi insieme. Un party con lo stesso nome di uno già salvato lo sostituisce.</p>
@@ -237,9 +248,14 @@ Le righe vuote e quelle che cominciano con # vengono ignorate.`;
       else if (t.id === 'pa-notes') { p.notes = t.value.slice(0, 4000); save(); }
       else if (t.dataset.nm) { const m = p.members[+t.dataset.nm]; if (m) { m.name = t.value.slice(0, 60) || m.c.name; m.c.name = m.name; save(); } }
     });
+    el.addEventListener('toggle', e => {
+      const d = e.target; if (!d.dataset || d.dataset.fold == null) return; const f = S.folders[+d.dataset.fold]; if (f == null) return;
+      if (d.open) delete S.closed[f]; else S.closed[f] = true; save();
+    }, true);
     el.addEventListener('change', e => {
       const t = e.target, p = cur(); if (!p) return;
       if (t.id === 'pa-kind') { p.kind = t.value; save(); draw(); }
+      else if (t.id === 'pa-folder') { p.folder = t.value; if (p.folder) delete S.closed[p.folder]; save(); draw(); }
       else if (t.id === 'pa-same') { p.sameInit = t.checked; save(); }
     });
     el.addEventListener('click', e => {
@@ -251,6 +267,7 @@ Le righe vuote e quelle che cominciano con # vengono ignorate.`;
         if (!r.parties.length) { C.toast('Non trovo nessuna riga «PARTY: nome».'); return; }
         const names = new Set(r.parties.map(x => x.name.toLowerCase())), before = S.parties.length;
         S.parties = S.parties.filter(x => !names.has(x.name.toLowerCase())); const rep = before - S.parties.length;
+        r.parties.forEach(x => { if (x.folder && !S.folders.some(f => f === x.folder)) S.folders.push(x.folder); });
         S.parties.unshift(...r.parties); S.cur = r.parties[0].id; save(); draw(); ta.value = '';
         C.toast(`${r.parties.length} party importati` + (rep ? ` (${rep} con lo stesso nome sostituiti)` : '') + (r.miss.length ? `. Non trovati nel bestiario: ${[...new Set(r.miss)].slice(0, 6).join(', ')}` : ''));
         return;
@@ -260,6 +277,23 @@ Le righe vuote e quelle che cominciano con # vengono ignorate.`;
         const fb = () => { if (!ta.value.trim()) { ta.value = RULES; ta.focus(); ta.select(); C.toast('Non posso copiare da qui: ho messo le regole nel riquadro.'); } else C.toast('Non posso copiare da qui: svuota il riquadro e riprova.'); };
         try { navigator.clipboard.writeText(RULES).then(() => C.toast('Regole copiate: incollale nella chat con Claude.'), fb); } catch (e) { fb(); }
         return;
+      }
+      if (b.id === 'pa-fadd') {
+        const inp = root.querySelector('#pa-fnew'), f = inp.value.trim().slice(0, 40);
+        if (!f) { C.toast('Scrivi il nome della cartella.'); return; }
+        if (S.folders.some(x => x.toLowerCase() === f.toLowerCase())) { C.toast('Esiste già una cartella con questo nome.'); return; }
+        S.folders.push(f); inp.value = ''; save(); draw(); C.toast(`Cartella «${f}» creata`); return;
+      }
+      if (b.dataset.newin != null) { const np = blank(root.querySelector('#pa-newkind').value, S.folders[+b.dataset.newin]); S.parties.unshift(np); S.cur = np.id; save(); draw(); root.querySelector('#pa-ed').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+      if (b.dataset.fren != null) {
+        const f = S.folders[+b.dataset.fren];
+        C.openDlg('Rinomina cartella', `<div class="gen-form"><label class="f">Nome<input type="text" id="pa-frn" maxlength="40" value="${E(f)}"></label><div class="btnrow"><button class="btn primary" id="pa-frn-ok" data-i="${+b.dataset.fren}">Salva</button></div></div>`);
+        return;
+      }
+      if (b.dataset.fdel != null) {
+        const i = +b.dataset.fdel, f = S.folders[i];
+        if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Conferma: i party restano'; setTimeout(() => { if (b.isConnected) { b.dataset.sure = ''; b.textContent = 'Elimina cartella'; } }, 3000); return; }
+        S.folders.splice(i, 1); S.parties.forEach(p => { if (p.folder === f) p.folder = ''; }); delete S.closed[f]; save(); draw(); C.toast(`Cartella «${f}» eliminata: i suoi party sono in «Senza cartella»`); return;
       }
       if (b.dataset.open) { S.cur = b.dataset.open; save(); draw(); if (matchMedia('(max-width: 899px)').matches) root.querySelector('#pa-ed').scrollIntoView({ behavior: 'smooth' }); return; }
       if (!p) return;
@@ -290,5 +324,13 @@ Le righe vuote e quelle che cominciano con # vengono ignorate.`;
       }
     });
   }
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('#pa-frn-ok'); if (!b || !S) return;
+    const i = +b.dataset.i, old = S.folders[i], f = (document.getElementById('pa-frn').value || '').trim().slice(0, 40);
+    if (old == null || !f) return;
+    if (f !== old && S.folders.some(x => x.toLowerCase() === f.toLowerCase())) { C.toast('Esiste già una cartella con questo nome.'); return; }
+    S.folders[i] = f; S.parties.forEach(p => { if (p.folder === old) p.folder = f; }); if (S.closed[old]) { delete S.closed[old]; S.closed[f] = true; }
+    save(); draw(); const d = b.closest('dialog'); if (d) d.close(); C.toast('Cartella rinominata');
+  });
   return { mount, refresh: () => { if (root && M.length) { load(); draw(); } } };
 })();
