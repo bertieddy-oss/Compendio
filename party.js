@@ -170,6 +170,49 @@ var PARTY = (function () {
     }
   }
 
+  /* ---------- importazione da testo ---------- */
+  const RULES = `FORMATO PARTY DEL COMPENDIO (sezione Party)
+Ogni party comincia con una riga PARTY. Puoi scriverne quanti vuoi uno dopo l'altro.
+
+PARTY: nome del party
+TIPO: avventurieri | png | nemici   (se manca: nemici)
+NOTE: testo libero (facoltativo; più righe NOTE si sommano)
+<quantità> <nome del mostro>   (una riga per mostro, es. "8 Ghoul")
+
+I mostri si scrivono con il nome inglese esatto del bestiario del compendio (es. Ghast, Wight, Vampiric Mist, "Ghoul, Darakhul"). Se manca la quantità vale 1.
+Un membro fuori dal bestiario si scrive: <quantità> <nome> | PF <n> | CA <n> | DES <n> | GS <valore> | ATT <bonus> <danni>
+es. "2 Guardia della nebbia | PF 30 | CA 14 | DES 12 | GS 2 | ATT +5 1d8+3". Tutte le voci dopo il nome sono facoltative.
+Le righe vuote e quelle che cominciano con # vengono ignorate.`;
+  const KIND_OF = { avventurieri: 'pg', pg: 'pg', png: 'png', nemici: 'nemici', mostri: 'nemici' };
+  function parseParties(txt) {
+    const out = [], miss = []; let p = null;
+    const byName = {}; M.forEach(m => { const k = m.n.toLowerCase(); if (!byName[k] || (byName[k].g !== 'uff' && m.g === 'uff')) byName[k] = m; });
+    for (const raw of String(txt || '').replace(/\r/g, '').split('\n')) {
+      const line = raw.trim(); if (!line || line[0] === '#') continue;
+      let m = /^PARTY\s*:\s*(.+)$/i.exec(line);
+      if (m) { p = { id: uid(), name: m[1].trim().slice(0, 60), kind: 'nemici', notes: '', sameInit: true, members: [] }; out.push(p); continue; }
+      if (!p) continue;
+      if ((m = /^TIPO\s*:\s*(\S+)/i.exec(line))) { p.kind = KIND_OF[m[1].toLowerCase()] || 'nemici'; continue; }
+      if ((m = /^NOTE\s*:\s*(.*)$/i.exec(line))) { p.notes = (p.notes ? p.notes + '\n' : '') + m[1]; continue; }
+      const parts = line.split('|').map(x => x.trim()); m = /^(?:(\d+)\s*[x×]?\s+)?(.+)$/i.exec(parts[0]);
+      const qn = clamp(+(m[1] || 1), 1, 30), name = m[2].trim().replace(/^"|"$/g, '');
+      if (parts.length === 1) {
+        const mo = byName[name.toLowerCase()];
+        if (!mo) { miss.push(name); continue; }
+        const ex = p.members.find(x => x.mn === mo.n); if (ex) { ex.q = clamp(ex.q + qn, 1, 30); continue; }
+        p.members.push(member(C.monsterToChar(mo), 'mostro', { mn: mo.n, cr: mo.cr || '', q: qn }));
+      } else {
+        const v = {}; parts.slice(1).forEach(x => { const k = /^(PF|CA|DES|GS|ATT)\s+(.+)$/i.exec(x); if (k) v[k[1].toUpperCase()] = k[2].trim(); });
+        const c = C.blankChar({ name, type: typeFor(p.kind) || 'Mostro', hp: Math.max(1, parseInt(v.PF, 10) || 10), acMode: String(Math.max(1, parseInt(v.CA, 10) || 12)), stats: { FOR: 10, DES: clamp(parseInt(v.DES, 10) || 10, 1, 30), COS: 10, INT: 10, SAG: 10, CAR: 10 } });
+        c.hpMax = c.hp;
+        const a = v.ATT && /^([+-]?\d+)\s+(\S+)/.exec(v.ATT); if (a) c.weapons.push({ id: uid(), name: 'Attacco', stat: '', fixed: +a[1], dmg: a[2], dtype: '', prof: true, magic: 0 });
+        const cr = v.GS && C.CR_LIST.includes(v.GS) ? v.GS : '';
+        p.members.push(member(c, 'rapido', Object.assign({ q: qn }, cr ? { cr } : {})));
+      }
+    }
+    return { parties: out, miss };
+  }
+
   /* ---------- montaggio ---------- */
   async function mount(el, comp) {
     C = comp; root = el; load();
@@ -178,7 +221,12 @@ var PARTY = (function () {
     el.innerHTML = `<div class="view-head"><h2>Party</h2><p>Crea gruppi di avventurieri, di PNG o di nemici e salvali su questo dispositivo. Poi mandali all'Ordine o al simulatore della Forgia con l'iniziativa già tirata, o usali nel calcolatore degli incontri.</p></div>
       <div class="gen"><div><div class="panel gen-form"><h3>I tuoi party</h3>
         <div class="two"><label class="f">Nuovo party<select id="pa-newkind">${Object.entries(KINDS).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></label><button class="btn primary pa-new" id="pa-new">Crea</button></div>
-        <div id="pa-list"></div></div></div>
+        <div id="pa-list"></div></div>
+        <details class="panel more"><summary><span>Importa party da testo</span></summary><div class="gen-form">
+          <p class="hint">Incolla il testo dei party che ti ha scritto Claude: ogni party diventa un party salvato. Puoi incollarne quanti vuoi insieme.</p>
+          <label class="f">Testo<textarea id="pa-txt" rows="7" spellcheck="false" placeholder="PARTY: Mostri 1&#10;TIPO: nemici&#10;8 Ghoul&#10;3 Ghast"></textarea></label>
+          <div class="btnrow"><button class="btn small primary" id="pa-imp">Importa</button><button class="btn small" id="pa-rules">Copia le regole del formato</button></div>
+        </div></details></div>
       <div id="pa-ed"></div></div>`;
     draw();
     el.addEventListener('input', e => {
@@ -198,6 +246,19 @@ var PARTY = (function () {
       const b = e.target.closest('button'); if (!b || !root.contains(b)) return;
       const p = cur();
       if (b.id === 'pa-new') { const np = blank(root.querySelector('#pa-newkind').value); S.parties.unshift(np); S.cur = np.id; save(); draw(); root.querySelector('#pa-ed').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+      if (b.id === 'pa-imp') {
+        const ta = root.querySelector('#pa-txt'), r = parseParties(ta.value);
+        if (!r.parties.length) { C.toast('Non trovo nessuna riga «PARTY: nome».'); return; }
+        S.parties.unshift(...r.parties); S.cur = r.parties[0].id; save(); draw(); ta.value = '';
+        C.toast(`${r.parties.length} party importati` + (r.miss.length ? `. Non trovati nel bestiario: ${[...new Set(r.miss)].slice(0, 6).join(', ')}` : ''));
+        return;
+      }
+      if (b.id === 'pa-rules') {
+        const ta = root.querySelector('#pa-txt');
+        const fb = () => { if (!ta.value.trim()) { ta.value = RULES; ta.focus(); ta.select(); C.toast('Non posso copiare da qui: ho messo le regole nel riquadro.'); } else C.toast('Non posso copiare da qui: svuota il riquadro e riprova.'); };
+        try { navigator.clipboard.writeText(RULES).then(() => C.toast('Regole copiate: incollale nella chat con Claude.'), fb); } catch (e) { fb(); }
+        return;
+      }
       if (b.dataset.open) { S.cur = b.dataset.open; save(); draw(); if (matchMedia('(max-width: 899px)').matches) root.querySelector('#pa-ed').scrollIntoView({ behavior: 'smooth' }); return; }
       if (!p) return;
       if (b.dataset.add) { const m = M[+b.dataset.add]; addMember(member(C.monsterToChar(m), 'mostro', { mn: m.n, cr: m.cr || '' })); q = ''; const s = root.querySelector('#pa-q'); if (s) s.value = ''; root.querySelector('#pa-pick').innerHTML = ''; }
