@@ -1,5 +1,5 @@
 /* Service worker: rende il Compendio utilizzabile senza internet */
-const CACHE = 'compendio-e1b8399c48';
+const CACHE = 'compendio-95e8316db1';
 const FILES = [
 "./",
 "alegreya-latin-500-normal.woff2",

@@ -257,7 +257,7 @@ function monsterToChar(m, name) {
   const notes = [];
   for (const a of (m.act || [])) {
     const text = a[1] || '';
-    if (/^multiatta/i.test(a[0])) { notes.push('Multiattacco: ' + text.replace(/\s+/g, ' ').slice(0, 160)); continue; }
+    if (/^multiatta/i.test(a[0])) { notes.push('Multiattacco: ' + text.replace(/\s+/g, ' ').slice(0, 160)); const nw = { two: 2, three: 3, four: 4, five: 5, due: 2, tre: 3, quattro: 4, cinque: 5 }, mm = text.toLowerCase().match(/\b(two|three|four|five|due|tre|quattro|cinque)\b/); if (mm) c.attacks = nw[mm[1]]; continue; }
     let types = [...text.matchAll(/\)\s*(acid|bludgeoning|cold|fire|force|lightning|necrotic|piercing|poison|psychic|radiant|slashing|thunder)\s+damage/gi)].map(x => DMG[x[1].toLowerCase()]);
     if (!types.length) { const SG = { taglienti: 'tagliente', perforanti: 'perforante', contundenti: 'contundente', necrotici: 'necrotico', psichici: 'psichico', radiosi: 'radiante' }; types = [...text.matchAll(/danni (?:da )?([a-zàèéìòù]+)/gi)].map(x => SG[x[1].toLowerCase()] || x[1].toLowerCase()); }
     let used = false;

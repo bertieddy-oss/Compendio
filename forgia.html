@@ -341,13 +341,14 @@ function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');cl
 /* ---------- dati ---------- */
 function newChar(o){
   return Object.assign({id:uid(),name:'Nuovo personaggio',type:'PG',cls:'',race:'',hp:10,hpMax:10,acMode:'auto',prof:2,speed:'9 m',
-    stats:{FOR:10,DES:10,COS:10,INT:10,SAG:10,CAR:10},saves:[],resist:[],immune:[],vuln:[],castStat:'',slots:{},notes:'',
+    stats:{FOR:10,DES:10,COS:10,INT:10,SAG:10,CAR:10},saves:[],resist:[],immune:[],vuln:[],castStat:'',slots:{},notes:'',attacks:1,
     weapons:[],armors:[],spells:[]},o||{});
 }
 function normChar(o){
   const c=newChar(o);
   c.stats=Object.assign({FOR:10,DES:10,COS:10,INT:10,SAG:10,CAR:10},o&&o.stats);
   ['saves','resist','immune','vuln','weapons','armors','spells'].forEach(k=>{if(!Array.isArray(c[k]))c[k]=[];});
+  c.attacks=Math.max(1,Math.min(10,parseInt(c.attacks,10)||1));
   if(!c.slots||typeof c.slots!=='object')c.slots={};
   [...c.weapons,...c.armors,...c.spells].forEach(x=>{if(!x.id)x.id=uid();});
   if(!c.id)c.id=uid();
@@ -411,7 +412,7 @@ function diceDesc(expr,R){
 
 /* ---------- formato testo ---------- */
 function normKey(k){return String(k).toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().replace(/[\s-]+/g,'_');}
-const KEY_ALIAS={PUNTI_FERITA:'PF',HP:'PF',CLASSE_ARMATURA:'CA',AC:'CA',BONUS_COMPETENZA:'COMPETENZA',COMP:'COMPETENZA',VELOCITA:'VELOCITA',
+const KEY_ALIAS={ATTACCO_EXTRA:'ATTACCHI',ATTACCHI_PER_AZIONE:'ATTACCHI',MULTIATTACCO:'ATTACCHI',PUNTI_FERITA:'PF',HP:'PF',CLASSE_ARMATURA:'CA',AC:'CA',BONUS_COMPETENZA:'COMPETENZA',COMP:'COMPETENZA',VELOCITA:'VELOCITA',
   TIRI_SALVEZZA:'TS',RESISTENZA:'RESISTENZE',CARATTERISTICA_INCANTATORE:'CAR_INCANTATORE',INCANTATORE:'CAR_INCANTATORE',
   SLOT_INCANTESIMI:'SLOT',NOTA:'NOTE',NAME:'NOME',TYPE:'TIPO',SPECIE:'RAZZA',PFMAX:'PF_MAX',PF_MASSIMI:'PF_MAX'};
 function statOf(s){const t=normKey(s||'').slice(0,3);const map={STR:'FOR',DEX:'DES',CON:'COS',WIS:'SAG',CHA:'CAR'};const v=map[t]||t;return STATS.includes(v)?v:'';}
@@ -421,6 +422,13 @@ function parseDmg(s){const m=String(s||'').trim().match(DMG_RE);if(!m)return nul
 function normKind(s){const t=normKey(s||'');if(t.startsWith('LEGG'))return'leggera';if(t.startsWith('MEDI'))return'media';if(t.startsWith('PESA'))return'pesante';if(t.startsWith('SCUD'))return'scudo';if(t.startsWith('BONUS')||t.startsWith('ALTR')||t.startsWith('ANELL'))return'bonus';return'';}
 function guessKind(name){const n=name.toLowerCase();if(/scud/.test(n))return'scudo';if(/imbott|cuoio/.test(n))return'leggera';if(/pelle|giaco|scagli|pettoral|corazza/.test(n))return'media';return'pesante';}
 
+function itemOpts(x,f){
+  if(/^(azione\s+bonus|ab|bonus\s+action)$/i.test(f)){x.bonus=true;return true;}
+  const u=f.match(/^(\d+)\s*us[io]|^us[io]\s*(\d+)/i);if(u){x.uses=+(u[1]||u[2]);return true;}
+  if(/^(personale|solo\s+su\s+s[eé]|su\s+s[eé]|se\s+stess[oa])$/i.test(f)){x.self=true;return true;}
+  if(/^(persistente|resta\s+attiv[oa])$/i.test(f)){x.persist=true;return true;}
+  return false;
+}
 function parseWeapon(l){
   const p=l.split('|').map(x=>x.trim());if(!p[0])return null;
   const w={id:uid(),name:p[0],stat:'FOR',fixed:null,dmg:'1d4',dtype:'',prof:true,magic:0};
@@ -430,6 +438,7 @@ function parseWeapon(l){
   }
   if(p[2]){const d=parseDmg(p[2]);if(!d)return null;w.dmg=d.dmg;w.dtype=d.dtype;}
   for(const f of p.slice(3)){
+    if(itemOpts(w,f))continue;
     const fk=f.toLowerCase();
     if(/non\s+competente/.test(fk))w.prof=false;else if(/^competente/.test(fk))w.prof=true;
     const mm=fk.match(/magic[ao]\s*([+-]?\d+)/);if(mm)w.magic=parseInt(mm[1],10);
@@ -452,6 +461,7 @@ function parseSpell(l){
   else if(k.startsWith('CUR'))s.kind='cura';
   else if(k.startsWith('AUTO'))s.kind='automatico';
   for(const f of p.slice(3)){
+    if(itemOpts(s,f))continue;
     if(/^met[aà]$|^half$/i.test(f)){s.half=true;continue;}
     const bt=f.match(/bersagl\w*\s*(\d+)/i);if(bt){s.targets=Math.max(1,+bt[1]);continue;}
     if(!s.dmg){const d=parseDmg(f);if(d){s.dmg=d.dmg;s.dtype=d.dtype;}}
@@ -493,6 +503,7 @@ function parseOne(text){
       case'CAR_INCANTATORE':c.castStat=statOf(v);break;
       case'SLOT':c.slots={};for(const m of v.matchAll(/(\d)\s*[=:°]\s*(\d+)/g))c.slots[m[1]]=+m[2];break;
       case'NOTE':c.notes=c.notes?c.notes+'\n'+v:v;break;
+      case'ATTACCHI':{const n=parseInt(v,10);if(!isNaN(n))c.attacks=Math.max(1,Math.min(10,n));break;}
       default:warnings.push(`campo sconosciuto “${kv[1]}”`);
     }
   }
@@ -511,6 +522,7 @@ function toText(c){
   if(c.cls)L.push(`CLASSE: ${c.cls}`);if(c.race)L.push(`RAZZA: ${c.race}`);
   L.push(`PF: ${c.hp}/${c.hpMax}`,`CA: ${c.acMode}`,`COMPETENZA: ${sgn(c.prof)}`);
   if(c.speed)L.push(`VELOCITÀ: ${c.speed}`);
+  if(c.attacks>1)L.push(`ATTACCHI: ${c.attacks}`);
   L.push(STATS.map(s=>`${s} ${c.stats[s]}`).join(' | '));
   if(c.saves.length)L.push(`TS: ${c.saves.join(', ')}`);
   if(c.resist.length)L.push(`RESISTENZE: ${c.resist.join(', ')}`);
@@ -519,11 +531,14 @@ function toText(c){
   if(c.castStat)L.push(`CAR_INCANTATORE: ${c.castStat}`);
   const sl=Object.entries(c.slots).filter(([,v])=>+v>0);if(sl.length)L.push(`SLOT: ${sl.map(([k,v])=>k+'='+v).join(', ')}`);
   if(c.notes)c.notes.split('\n').forEach(n=>L.push(`NOTE: ${n}`));
-  if(c.weapons.length){L.push('','[ARMI]');c.weapons.forEach(w=>{const p=[w.name,w.fixed!=null?sgn(w.fixed):(w.stat||'nessuna'),`${w.dmg}${w.dtype?' '+w.dtype:''}`];if(w.fixed==null)p.push(w.prof?'competente':'non competente');if(w.magic)p.push(`magica ${sgn(w.magic)}`);L.push(p.join(' | '));});}
+  if(c.weapons.length){L.push('','[ARMI]');c.weapons.forEach(w=>{const p=[w.name,w.fixed!=null?sgn(w.fixed):(w.stat||'nessuna'),`${w.dmg}${w.dtype?' '+w.dtype:''}`];if(w.fixed==null)p.push(w.prof?'competente':'non competente');if(w.magic)p.push(`magica ${sgn(w.magic)}`);optOut(w,p);L.push(p.join(' | '));});}
   if(c.armors.length){L.push('','[ARMATURE]');c.armors.forEach(a=>{const p=[a.name,(a.kind==='scudo'||a.kind==='bonus')?sgn(a.ac):a.ac,a.kind];if(a.equipped===false)p.push('non indossata');L.push(p.join(' | '));});}
-  if(c.spells.length){L.push('','[INCANTESIMI]');c.spells.forEach(s=>{const p=[s.name,s.level,s.kind==='ts'?`TS ${s.save}`:s.kind];if(s.dmg)p.push(`${s.dmg}${s.dtype?' '+s.dtype:''}`);if(s.half)p.push('metà');if(s.targets>1)p.push(`bersagli ${s.targets}`);L.push(p.join(' | '));});}
+  if(c.spells.length){L.push('','[INCANTESIMI]');c.spells.forEach(s=>{const p=[s.name,s.level,s.kind==='ts'?`TS ${s.save}`:s.kind];if(s.dmg)p.push(`${s.dmg}${s.dtype?' '+s.dtype:''}`);if(s.half)p.push('metà');if(s.targets>1)p.push(`bersagli ${s.targets}`);optOut(s,p);L.push(p.join(' | '));});}
   return L.join('\n');
 }
+
+function optOut(x,p){if(x.bonus)p.push('azione bonus');if(x.uses)p.push(`usi ${x.uses}`);if(x.self)p.push('personale');if(x.persist)p.push('persistente');}
+const optDesc=x=>[x.bonus?'azione bonus':'',x.uses?`${x.uses} ${x.uses===1?'uso':'usi'} per scontro`:'',x.self?'solo su di sé':'',x.persist?'resta attivo':''].filter(Boolean).join(', ');
 
 /* ---------- valori derivati ---------- */
 function acOf(c,R=S.rules){
@@ -571,16 +586,17 @@ function rollDefense(ctx,att,t,area,o){
   return{nat:r.nat,tot,type:d.type,txt:`${d.type} d20 ${r.txt}${mode!=='normale'?' ('+mode+')':''} ${sgn(d.mod)} = <b>${tot}</b>`};
 }
 function spellExpr(c,s){const cm=castMod(c);return String(s.dmg||'').replace(/mod/gi,(cm<0?'':'+')+cm).replace(/\+\+/g,'+').replace(/\+-|-\+/g,'-');}
-function wDesc(c,w,R=S.rules){const f=weaponFlat(c,w,R);return `colpire ${sgn(weaponAtk(c,w,R))}, danni ${w.dmg}${f?' '+sgn(f):''}${w.dtype?' '+w.dtype:''}`;}
+function wDesc(c,w,R=S.rules){const f=weaponFlat(c,w,R),o=optDesc(w);return `colpire ${sgn(weaponAtk(c,w,R))}, danni ${w.dmg}${f?' '+sgn(f):''}${w.dtype?' '+w.dtype:''}${o?', '+o:''}`;}
 function sDesc(c,s,R=S.rules){
   const lv=s.level?`${s.level}° livello`:'trucchetto';const e=spellExpr(c,s);const f=s.kind==='cura'?0:R.globalDmg;
   const dm=e?`${e}${f?' '+sgn(f):''}${s.dtype?' '+s.dtype:''}`:'';
   const k={attacco:`attacco ${sgn(spellAtk(c,R))}`,ts:`TS ${s.save} CD ${spellDC(c)}${s.half?', metà se supera':''}`,automatico:'colpisce sempre',cura:'cura',altro:'effetto'}[s.kind];
-  return `${lv}, ${k}${dm?', '+dm:''}${s.targets>1?`, fino a ${s.targets} bersagli`:''}`;
+  const o=optDesc(s);
+  return `${lv}, ${k}${dm?', '+dm:''}${s.targets>1?`, fino a ${s.targets} bersagli`:''}${o?', '+o:''}`;
 }
 
 /* ---------- motore di combattimento ---------- */
-function makeCb(c,team,name){return{cid:uid(),refId:c.id,c:clone(c),name,team,hp:c.hp,hpMax:c.hpMax,init:0,status:'ok',ds:{s:0,f:0},slots:{...c.slots}};}
+function makeCb(c,team,name){return{cid:uid(),refId:c.id,c:clone(c),name,team,hp:c.hp,hpMax:c.hpMax,init:0,status:'ok',ds:{s:0,f:0},slots:{...c.slots},used:{},active:{}};}
 const cbById=id=>S.combat.cbs.find(x=>x.cid===id);
 const teamName=t=>t==='A'?'Gruppo':t==='B'?'Avversari':'nessuno';
 function statusLabel(cb){return{ok:'',terra:'a terra',stabile:'stabile',morto:cb.c.type==='PG'?'morto':'sconfitto'}[cb.status];}
@@ -588,7 +604,9 @@ function listActions(cb){
   if(!cb)return[];
   return[...cb.c.weapons.map(w=>({key:'w:'+w.id,kind:'w',ref:w,eff:'attacco'})),...cb.c.spells.map(s=>({key:'s:'+s.id,kind:'s',ref:s,eff:s.kind}))];
 }
-const canCast=(cb,s,R)=>s.level===0||!R.useSlots||(cb.slots[s.level]||0)>0;
+const usesLeft=(cb,x)=>!x.uses||((cb.used||{})[x.id]||0)<x.uses;
+const needsSlot=(cb,s,R)=>s.level>0&&R.useSlots&&!(s.persist&&(cb.active||{})[s.id]);
+const canCast=(cb,s,R)=>usesLeft(cb,s)&&(!needsSlot(cb,s,R)||(cb.slots[s.level]||0)>0);
 function rollInit(cb,R){const p=parseExpr(R.initDie);let t=p.flat;p.dice.forEach(g=>{for(let i=0;i<g.n;i++)t+=g.sign*rollPlain(g.s);});return t+mod(cb.c.stats.DES)+R.initBonus;}
 function rollD20(adv,manual){
   const a=manual&&manual.length?manual[0]:rollPlain(20);
@@ -640,12 +658,15 @@ function performAction(ctx,att,act,tgts,o){
   const R=ctx.R,c=att.c,L=ctx.log,an=esc(att.name),nm=esc(act.ref.name);
   if(att.status!=='ok'){L(`${an} non può agire (${statusLabel(att)}).`,'warn');return false;}
   let kind,atk=0,expr='',extra=0,dtype='';
+  if(!usesLeft(att,act.ref)){L(`${an} ha finito gli usi di ${nm}.`,'warn');return false;}
   if(act.kind==='w'){const w=act.ref;kind='attacco';atk=weaponAtk(c,w,R);expr=w.dmg;extra=weaponFlat(c,w,R);dtype=w.dtype;}
   else{
     const s=act.ref;
-    if(s.level>0&&R.useSlots){if(!((att.slots[s.level]||0)>0)){L(`${an} non ha slot di ${s.level}° livello per ${nm}.`,'warn');return false;}att.slots[s.level]--;}
+    if(needsSlot(att,s,R)){if(!((att.slots[s.level]||0)>0)){L(`${an} non ha slot di ${s.level}° livello per ${nm}.`,'warn');return false;}att.slots[s.level]--;}
+    if(s.persist){att.active=att.active||{};att.active[s.id]=true;}
     kind=s.kind;atk=spellAtk(c,R);expr=spellExpr(c,s);dtype=s.dtype;extra=kind==='cura'?0:R.globalDmg;
   }
+  if(act.ref.uses){att.used=att.used||{};att.used[act.ref.id]=(att.used[act.ref.id]||0)+1;}
   if(kind==='altro'){L(`${an} usa ${nm}${tgts.length?' su '+tgts.map(t=>esc(t.name)).join(', '):''}.`);return true;}
   if(kind==='cura'){
     const r=rollDmg(expr,extra,false,o.dmg,R);
@@ -708,22 +729,60 @@ function winner(cbs){
   const alive=new Set(cbs.filter(x=>x.status==='ok').map(x=>x.team));
   if(alive.size===1)return[...alive][0];if(alive.size===0)return'pari';return null;
 }
+/* IA: cure quando servono, azione bonus, attacchi multipli, trucchetti contro slot */
+const hitP=(atk,ac)=>Math.max(.05,Math.min(.95,(21-(ac-atk))/20));
+const failP=(dc,b)=>Math.max(.05,Math.min(.95,(dc-1-b)/20));
+function expDmg(cb,a,t,R){
+  const c=cb.c;
+  if(a.kind==='w')return hitP(weaponAtk(c,a.ref,R),acOf(t.c,R))*(avgExpr(a.ref.dmg)+weaponFlat(c,a.ref,R));
+  const s=a.ref,avg=Math.max(0,avgExpr(spellExpr(c,s))+R.globalDmg);
+  if(s.kind==='attacco')return hitP(spellAtk(c,R),acOf(t.c,R))*avg;
+  if(s.kind==='automatico')return avg;
+  if(s.kind==='ts'){const f=failP(spellDC(c),saveBonus(t.c,s.save));return avg*(f+(s.half?(1-f)/2:0));}
+  return 0;
+}
 function aiTurn(ctx,cb){
   const R=ctx.R;
   if(cb.status==='terra'){if(R.deathSaves)deathSave(ctx,cb,null);return;}
   if(cb.status!=='ok')return;
-  const foes=ctx.cbs.filter(x=>x.team!==cb.team&&x.status==='ok');if(!foes.length)return;
-  const acts=listActions(cb).filter(a=>a.kind==='w'||canCast(cb,a.ref,R));
-  const heals=acts.filter(a=>a.eff==='cura');
-  const hurt=ctx.cbs.filter(x=>x.team===cb.team&&x.status!=='morto'&&(x.status!=='ok'||x.hp<x.hpMax/3));
-  if(hurt.length&&heals.length){hurt.sort((a,b)=>a.hp-b.hp);performAction(ctx,cb,heals[0],[hurt[0]],{adv:'normale'});return;}
-  const off=acts.filter(a=>['attacco','ts','automatico'].includes(a.eff));
-  if(!off.length){ctx.log(`${esc(cb.name)} non ha attacchi utilizzabili.`,'miss');return;}
-  const score=a=>a.kind==='w'?avgExpr(a.ref.dmg)+weaponFlat(cb.c,a.ref,R):avgExpr(spellExpr(cb.c,a.ref))*Math.min(a.ref.targets||1,foes.length);
-  off.sort((a,b)=>score(b)-score(a)||Math.random()-.5);
-  const best=off[0];foes.sort((a,b)=>a.hp-b.hp);
-  const n=best.kind==='s'?Math.min(best.ref.targets||1,foes.length):1;
-  performAction(ctx,cb,best,foes.slice(0,n),{adv:'normale'});
+  const turn={slot:false};
+  const foes=()=>ctx.cbs.filter(x=>x.team!==cb.team&&x.status==='ok');
+  if(!foes().length)return;
+  const usable=a=>(a.kind==='w'?usesLeft(cb,a.ref):canCast(cb,a.ref,R))&&!(a.kind==='s'&&turn.slot&&needsSlot(cb,a.ref,R));
+  const acts=()=>listActions(cb).filter(usable);
+  const run=(a,tg)=>{const ns=a.kind==='s'&&needsSlot(cb,a.ref,R);const ok=performAction(ctx,cb,a,tg,{adv:'normale'});if(ok&&ns)turn.slot=true;return ok;};
+  // 1. cure: prima chi è a terra, poi chi è sotto il 40%
+  const needy=()=>ctx.cbs.filter(x=>x.team===cb.team&&x.status!=='morto'&&(x.status!=='ok'||x.hp<x.hpMax*.4))
+    .sort((a,b)=>((a.status==='ok')-(b.status==='ok'))||(a.hp/a.hpMax-b.hp/b.hpMax));
+  const healFor=(bonus,t)=>acts().filter(a=>a.eff==='cura'&&!!a.ref.bonus===bonus&&(!a.ref.self||t===cb))
+    .sort((a,b)=>(needsSlot(cb,a.ref,R)-needsSlot(cb,b.ref,R))||(avgExpr(spellExpr(cb.c,b.ref))-avgExpr(spellExpr(cb.c,a.ref))))[0];
+  let bonusDone=false,actionDone=false;
+  const tryHeal=bonus=>{for(const t of needy()){const h=healFor(bonus,t);if(h){run(h,[t]);return true;}}return false;};
+  if(needy().length){bonusDone=tryHeal(true);if(needy().some(t=>t.status!=='ok'||t.hp<t.hpMax*.25))actionDone=tryHeal(false);}
+  // 2. scelta dell'attacco migliore: valore atteso, i trucchetti costano meno degli slot
+  const healer=listActions(cb).some(a=>a.eff==='cura'&&a.ref.level>0);
+  const plan=bonus=>{
+    const F=foes();if(!F.length)return null;F.sort((a,b)=>a.hp-b.hp);
+    let best=null;
+    for(const a of acts().filter(a=>!!a.ref.bonus===bonus&&['attacco','ts','automatico'].includes(a.eff))){
+      let v,tg;
+      if(a.kind==='w'){const n=bonus?1:cb.c.attacks;tg=[F[0]];v=expDmg(cb,a,F[0],R)*n;}
+      else{const n=Math.min(a.ref.targets||1,F.length);tg=F.slice(0,n);v=tg.reduce((t,x)=>t+Math.min(x.hp,expDmg(cb,a,x,R)),0);
+        if(needsSlot(cb,a.ref,R))v*=(healer?.7:.85)-.03*a.ref.level;}
+      if(!best||v>best.v)best={a,v,tg};
+    }
+    return best;
+  };
+  const strike=(p,bonus)=>{
+    if(p.a.kind==='w'){const n=bonus?1:cb.c.attacks;for(let i=0;i<n;i++){const F=foes().sort((a,b)=>a.hp-b.hp);if(!F.length)break;run(p.a,[F[0]]);}}
+    else run(p.a,p.tg);
+  };
+  if(!bonusDone){const p=plan(true);if(p&&p.v>0){strike(p,true);bonusDone=true;}}
+  if(!actionDone&&foes().length){
+    const p=plan(false);
+    if(p&&p.v>0)strike(p,false);
+    else if(!bonusDone)ctx.log(`${esc(cb.name)} non ha attacchi utilizzabili.`,'miss');
+  }
 }
 function runSim(proto,R){
   const cbs=proto.map(p=>({...makeCb(p.c,p.team,p.name),cid:p.cid}));
@@ -790,14 +849,16 @@ function simulate(N){
   const C=S.combat;
   if(new Set(C.cbs.map(x=>x.team)).size<2){S.simOut='<p class="warn">Servono combattenti in entrambe le squadre.</p>';return;}
   const proto=C.cbs.map(cb=>({cid:cb.cid,c:cb.c,team:cb.team,name:cb.name}));
-  const wins={A:0,B:0,pari:0};let rounds=0;const fell={};proto.forEach(p=>fell[p.cid]=0);
-  for(let i=0;i<N;i++){const r=runSim(proto,S.rules);wins[r.w||'pari']++;rounds+=r.round;r.cbs.forEach(cb=>{if(cb.status!=='ok')fell[cb.cid]++;});}
+  const wins={A:0,B:0,pari:0};let rounds=0;const fell={},lost={},RS=[];proto.forEach(p=>{fell[p.cid]=0;lost[p.cid]=0;});
+  for(let i=0;i<N;i++){const r=runSim(proto,S.rules);wins[r.w||'pari']++;rounds+=r.round;RS.push(r.round);r.cbs.forEach(cb=>{if(cb.status!=='ok')fell[cb.cid]++;lost[cb.cid]+=Math.max(0,cb.c.hp-(cb.status==='ok'?cb.hp:0));});}
+  RS.sort((a,b)=>a-b);const q=f=>RS[Math.min(RS.length-1,Math.floor(f*RS.length))];
   const pc=n=>Math.round(n*100/N)+'%';
   const row=(lab,n)=>`<div class="simrow"><span>${lab}</span><meter min="0" max="${N}" value="${n}"></meter><b>${pc(n)}</b></div>`;
   S.simOut=`<p>Su ${N} partite simulate:</p>${row('Gruppo',wins.A)}${row('Avversari',wins.B)}${wins.pari?row('Nessuno',wins.pari):''}
-  <p class="hint">Durata media: ${(rounds/N).toFixed(1)} round.</p>
-  <div class="scroll"><table class="sim"><thead><tr><th>Combattente</th><th>Squadra</th><th>Esce dallo scontro</th></tr></thead><tbody>
-  ${proto.map(p=>`<tr><td>${esc(p.name)}</td><td>${teamName(p.team)}</td><td>${pc(fell[p.cid])}</td></tr>`).join('')}</tbody></table></div>`;
+  <p class="hint">Durata media: <b>${(rounds/N).toFixed(1).replace('.',',')} round</b>${q(.1)!==q(.9)?` (di solito tra ${q(.1)} e ${q(.9)})`:''}.</p>
+  <div class="scroll"><table class="sim"><thead><tr><th>Combattente</th><th>Squadra</th><th>PF persi in media</th><th>Esce dallo scontro</th></tr></thead><tbody>
+  ${proto.map(p=>{const L=lost[p.cid]/N,mx=Math.max(1,p.c.hp);return `<tr><td>${esc(p.name)}</td><td>${teamName(p.team)}</td><td><b>${Math.round(L)}</b> su ${p.c.hp} (${Math.round(L*100/mx)}%)</td><td>${pc(fell[p.cid])}</td></tr>`;}).join('')}</tbody></table></div>
+  <p class="hint">Nelle simulazioni ognuno cura gli alleati a terra o sotto il 40% dei PF (prima con l'azione bonus), usa l'azione bonus quando ha qualcosa da farci, fa tutti i suoi attacchi per azione e preferisce i trucchetti agli slot se il guadagno è piccolo. Un solo incantesimo con slot per turno.</p>`;
 }
 
 /* ---------- render ---------- */
@@ -1063,6 +1124,8 @@ const GUIDE=`<details class="guide"><summary>Come scrivere il testo</summary>
 <p><b>[ARMI]</b> nome | caratteristica oppure bonus fisso | danni e tipo | opzioni<br><code>Spada lunga | FOR | 1d8 tagliente | competente | magica +1</code><br><code>Morso | +5 | 2d6+3 perforante</code></p>
 <p><b>[ARMATURE]</b> nome | CA | leggera, media, pesante, scudo o bonus<br><code>Cuoio borchiato | 12 | leggera</code><br><code>Anello di protezione | +1 | bonus | non indossata</code></p>
 <p><b>[INCANTESIMI]</b> nome | livello | attacco, TS e caratteristica, automatico, cura o altro | danni e tipo | opzioni<br><code>Palla di fuoco | 3 | TS DES | 8d6 fuoco | metà | bersagli 4</code><br><code>Cura ferite | 1 | cura | 1d8+mod</code> (mod = modificatore da incantatore)</p>
+<p><b>Opzioni per armi e incantesimi</b>: <code>azione bonus</code>, <code>usi 2</code> (usi per scontro), <code>personale</code> (solo su di sé), <code>persistente</code> (lo slot si spende al primo lancio, poi resta attivo)<br><code>Parola guaritrice | 1 | cura | 2d4+mod | azione bonus</code><br><code>Recuperare energie | 0 | cura | 1d10+5 | azione bonus | usi 2 | personale</code><br><code>Arma spirituale | 2 | attacco | 1d8+mod forza | azione bonus | persistente</code></p>
+<p><b>ATTACCHI: 2</b> numero di attacchi con l'azione Attacco (Attacco extra o multiattacco).</p>
 </details>`;
 function openImport(){
   openDlg(`<div class="dlg"><div class="dlg-head"><h2>Importa da testo</h2><button class="icon" data-act="dlg-close" aria-label="Chiudi">✕</button></div>
@@ -1094,7 +1157,7 @@ function editorHTML(){
       <label class="f">Tipo<select data-f="type">${['PG','PNG','Mostro'].map(t=>`<option ${D.type===t?'selected':''}>${t}</option>`).join('')}</select></label>
       ${fI('Classe e livello','cls',D.cls)}${fI('Razza','race',D.race)}
       ${fI('PF attuali','hp',D.hp,'number')}${fI('PF massimi','hpMax',D.hpMax,'number')}
-      ${fI('CA: auto o numero','acMode',D.acMode)}${fI('Bonus di competenza','prof',D.prof,'number')}${fI('Velocità','speed',D.speed)}
+      ${fI('CA: auto o numero','acMode',D.acMode)}${fI('Bonus di competenza','prof',D.prof,'number')}${fI('Velocità','speed',D.speed)}${fI('Attacchi per azione (Attacco extra, multiattacco)','attacks',D.attacks,'number')}
     </div>
     <p class="hint" id="ca-prev"></p>
     <h3>Caratteristiche</h3>
@@ -1112,6 +1175,8 @@ function editorHTML(){
       <label class="f">Tipo di danno<input id="nw-type" placeholder="tagliente"></label>
       <label class="f">Bonus magico<input id="nw-magic" type="number" value="0"></label>
       <label class="chk"><input id="nw-prof" type="checkbox" checked> Competente</label>
+      <label class="chk"><input id="nw-bonus" type="checkbox"> Azione bonus</label>
+      <label class="f">Usi per scontro (vuoto = illimitati)<input id="nw-uses" type="number" min="1"></label>
       <button class="btn" data-act="add-w">Aggiungi arma</button>
     </div>
 
@@ -1141,6 +1206,10 @@ function editorHTML(){
       <label class="f">Tipo di danno<input id="ns-type" placeholder="fuoco"></label>
       <label class="f">Bersagli massimi<input id="ns-targets" type="number" min="1" value="1"></label>
       <label class="chk"><input id="ns-half" type="checkbox"> Metà danni se supera</label>
+      <label class="chk"><input id="ns-bonus" type="checkbox"> Azione bonus</label>
+      <label class="chk"><input id="ns-self" type="checkbox"> Solo su di sé</label>
+      <label class="chk"><input id="ns-persist" type="checkbox"> Resta attivo (lo slot si spende una volta)</label>
+      <label class="f">Usi per scontro (vuoto = illimitati)<input id="ns-uses" type="number" min="1"></label>
       <button class="btn" data-act="add-s">Aggiungi incantesimo</button>
     </div>
 
@@ -1199,7 +1268,7 @@ function act(a,el){
       const name=$('#nw-name').value.trim();if(!name){toast('Dai un nome all’arma');return;}
       const st=$('#nw-stat').value,fx=parseInt($('#nw-fixed').value,10);const d=parseDmg($('#nw-dmg').value||'1d4');
       if(!d){toast('Dadi di danno non validi. Esempio: 1d8 o 2d6+3');return;}
-      ED.d.weapons.push({id:uid(),name,stat:st==='fisso'?'':st,fixed:st==='fisso'?(isNaN(fx)?0:fx):null,dmg:d.dmg,dtype:$('#nw-type').value.trim()||d.dtype,prof:$('#nw-prof').checked,magic:parseInt($('#nw-magic').value,10)||0});
+      ED.d.weapons.push({id:uid(),name,stat:st==='fisso'?'':st,fixed:st==='fisso'?(isNaN(fx)?0:fx):null,dmg:d.dmg,dtype:$('#nw-type').value.trim()||d.dtype,prof:$('#nw-prof').checked,magic:parseInt($('#nw-magic').value,10)||0,bonus:$('#nw-bonus').checked,uses:parseInt($('#nw-uses').value,10)>0?parseInt($('#nw-uses').value,10):null});
       redrawEditor();return;
     }
     case'add-a':{
@@ -1211,7 +1280,7 @@ function act(a,el){
       const name=$('#ns-name').value.trim();if(!name){toast('Dai un nome all’incantesimo');return;}
       const raw=$('#ns-dmg').value.trim();let dmg='',dt=$('#ns-type').value.trim();
       if(raw){const d=parseDmg(raw);if(!d){toast('Dadi non validi. Esempio: 8d6 o 1d8+mod');return;}dmg=d.dmg;dt=dt||d.dtype;}
-      ED.d.spells.push({id:uid(),name,level:Math.max(0,Math.min(9,parseInt($('#ns-level').value,10)||0)),kind:$('#ns-kind').value,save:$('#ns-save').value,dmg,dtype:dt,half:$('#ns-half').checked,targets:Math.max(1,parseInt($('#ns-targets').value,10)||1)});
+      ED.d.spells.push({id:uid(),name,level:Math.max(0,Math.min(9,parseInt($('#ns-level').value,10)||0)),kind:$('#ns-kind').value,save:$('#ns-save').value,dmg,dtype:dt,half:$('#ns-half').checked,targets:Math.max(1,parseInt($('#ns-targets').value,10)||1),bonus:$('#ns-bonus').checked,self:$('#ns-self').checked,persist:$('#ns-persist').checked,uses:parseInt($('#ns-uses').value,10)>0?parseInt($('#ns-uses').value,10):null});
       redrawEditor();return;
     }
     case'rm-item':{const k={w:'weapons',a:'armors',s:'spells'}[el.dataset.kind];ED.d[k]=ED.d[k].filter(x=>x.id!==id);redrawEditor();return;}
@@ -1279,7 +1348,7 @@ function onField(e){
   const t=e.target;
   if(ED&&dlg.contains(t)){
     const D=ED.d;
-    if(t.dataset.f){const f=t.dataset.f;D[f]=['hp','hpMax','prof'].includes(f)?(parseInt(t.value,10)||0):t.value;previews();return;}
+    if(t.dataset.f){const f=t.dataset.f;D[f]=['hp','hpMax','prof'].includes(f)?(parseInt(t.value,10)||0):f==='attacks'?Math.max(1,Math.min(10,parseInt(t.value,10)||1)):t.value;previews();return;}
     if(t.dataset.stat){D.stats[t.dataset.stat]=parseInt(t.value,10)||0;const o=$('#mod-'+t.dataset.stat);if(o)o.textContent=sgn(mod(D.stats[t.dataset.stat]));previews();return;}
     if(t.dataset.save){const s=t.dataset.save;D.saves=D.saves.filter(x=>x!==s);if(t.checked)D.saves.push(s);return;}
     if(t.dataset.slot){D.slots[t.dataset.slot]=Math.max(0,parseInt(t.value,10)||0);return;}
