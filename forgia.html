@@ -362,6 +362,7 @@ function load(){
   S.rules={...DEF_RULES,...S.rules};
   S.chars=S.chars.map(normChar);
   S.combat=Object.assign(emptyCombat(),S.combat||{});
+  S.combat.cbs.forEach(cb=>{cb.c=normChar(cb.c);if(!cb.used)cb.used={};if(!cb.active)cb.active={};});
   S.combat.sel=Object.assign({actor:null,action:null,targets:[],adv:'normale'},S.combat.sel||{});
 }
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
@@ -766,15 +767,16 @@ function aiTurn(ctx,cb){
     let best=null;
     for(const a of acts().filter(a=>!!a.ref.bonus===bonus&&['attacco','ts','automatico'].includes(a.eff))){
       let v,tg;
-      if(a.kind==='w'){const n=bonus?1:cb.c.attacks;tg=[F[0]];v=expDmg(cb,a,F[0],R)*n;}
+      if(a.kind==='w'){const n=bonus?1:Math.max(1,+cb.c.attacks||1);tg=[F[0]];v=expDmg(cb,a,F[0],R)*n;}
       else{const n=Math.min(a.ref.targets||1,F.length);tg=F.slice(0,n);v=tg.reduce((t,x)=>t+Math.min(x.hp,expDmg(cb,a,x,R)),0);
         if(needsSlot(cb,a.ref,R))v*=(healer?.7:.85)-.03*a.ref.level;}
+      if(!(v>=0))v=0.01;
       if(!best||v>best.v)best={a,v,tg};
     }
     return best;
   };
   const strike=(p,bonus)=>{
-    if(p.a.kind==='w'){const n=bonus?1:cb.c.attacks;for(let i=0;i<n;i++){const F=foes().sort((a,b)=>a.hp-b.hp);if(!F.length)break;run(p.a,[F[0]]);}}
+    if(p.a.kind==='w'){const n=bonus?1:Math.max(1,+cb.c.attacks||1);for(let i=0;i<n;i++){const F=foes().sort((a,b)=>a.hp-b.hp);if(!F.length)break;run(p.a,[F[0]]);}}
     else run(p.a,p.tg);
   };
   if(!bonusDone){const p=plan(true);if(p&&p.v>0){strike(p,true);bonusDone=true;}}
