@@ -331,3 +331,4 @@ table.pt input.pa-nm{width:100%;min-width:9em;min-height:36px;padding:4px 6px}
 .pa-fold[open]>summary{border-bottom:1px solid var(--line)}
 .pa-fold .saved{margin:8px}
 .pa-fbtn{margin:0 8px 10px}
+.pa-sort{margin-top:6px}

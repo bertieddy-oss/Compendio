@@ -73,16 +73,28 @@ var PARTY = (function () {
     const n = p.members.reduce((s, m) => s + (m.q || 1), 0);
     return `<button class="row" data-open="${E(p.id)}" aria-current="${p.id === S.cur}"><span><b>${E(p.name)}</b><small>${n} ${n === 1 ? 'membro' : 'membri'}</small></span><span class="badge">${KINDS[p.kind]}</span></button>`;
   }
+  const SORTS = { nuovi: 'Più recenti prima', vecchi: 'Più vecchi prima', az: 'Nome A → Z', za: 'Nome Z → A', tipo: 'Tipo', membri: 'Numero di membri', pe: 'PE (dal più alto)' };
+  const sortKey = () => SORTS[S.sort] ? S.sort : 'az';
+  const xpOf = p => p.members.reduce((t, m) => t + (m.cr ? (C.XP[m.cr] || 0) : 0) * (m.q || 1), 0);
+  const nOf = p => p.members.reduce((t, m) => t + (m.q || 1), 0);
+  function sorted(list) {
+    const cmp = (a, b) => a.name.localeCompare(b.name, 'it', { sensitivity: 'base', numeric: true }), T = { pg: 0, png: 1, nemici: 2 };
+    const idx = p => S.parties.indexOf(p);
+    const f = { nuovi: (a, b) => idx(a) - idx(b), vecchi: (a, b) => idx(b) - idx(a), az: cmp, za: (a, b) => cmp(b, a),
+      tipo: (a, b) => T[a.kind] - T[b.kind] || cmp(a, b), membri: (a, b) => nOf(b) - nOf(a) || cmp(a, b), pe: (a, b) => xpOf(b) - xpOf(a) || cmp(a, b) }[sortKey()];
+    return list.slice().sort(f);
+  }
   function listHTML() {
-    const loose = S.parties.filter(p => !p.folder || !S.folders.includes(p.folder));
+    const loose = sorted(S.parties.filter(p => !p.folder || !S.folders.includes(p.folder)));
     const folders = S.folders.map((f, i) => {
-      const ps = S.parties.filter(p => p.folder === f);
+      const ps = sorted(S.parties.filter(p => p.folder === f));
       return `<details class="pa-fold" data-fold="${i}" ${S.closed[f] ? '' : 'open'}><summary><span class="pa-fname">${E(f)}</span><small>${ps.length} party</small></summary>
         <div class="saved">${ps.map(rowHTML).join('') || '<p class="hint">Cartella vuota: scegli questa cartella nel party che vuoi metterci.</p>'}</div>
         <div class="btnrow pa-fbtn"><button class="btn small" data-newin="${i}">Nuovo party qui</button><button class="btn small" data-fren="${i}">Rinomina</button><button class="btn small" data-fdel="${i}">Elimina cartella</button></div></details>`;
     }).join('');
     if (!S.parties.length && !S.folders.length) return '<p class="empty">Nessun party salvato. Creane uno qui sopra.</p>';
-    return folders + (loose.length ? `<h4>${S.folders.length ? 'Senza cartella' : 'Party'}</h4><div class="saved">${loose.map(rowHTML).join('')}</div>` : '');
+    const bar = S.parties.length > 1 ? `<label class="f pa-sort">Ordina i party<select id="pa-sort">${Object.entries(SORTS).map(([k, l]) => `<option value="${k}" ${k === sortKey() ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : '';
+    return bar + folders + (loose.length ? `<h4>${S.folders.length ? 'Senza cartella' : 'Party'}</h4><div class="saved">${loose.map(rowHTML).join('')}</div>` : '');
   }
   function editorHTML(p) {
     if (!p) return '<div class="panel"><p class="empty">Scegli un party dall\'elenco o creane uno nuovo.</p></div>';
@@ -253,7 +265,9 @@ Le righe vuote e quelle che cominciano con # vengono ignorate.`;
       if (d.open) delete S.closed[f]; else S.closed[f] = true; save();
     }, true);
     el.addEventListener('change', e => {
-      const t = e.target, p = cur(); if (!p) return;
+      const t = e.target, p = cur();
+      if (t.id === 'pa-sort') { S.sort = t.value; save(); root.querySelector('#pa-list').innerHTML = listHTML(); return; }
+      if (!p) return;
       if (t.id === 'pa-kind') { p.kind = t.value; save(); draw(); }
       else if (t.id === 'pa-folder') { p.folder = t.value; if (p.folder) delete S.closed[p.folder]; save(); draw(); }
       else if (t.id === 'pa-same') { p.sameInit = t.checked; save(); }
