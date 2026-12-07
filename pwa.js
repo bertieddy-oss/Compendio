@@ -12,7 +12,22 @@ window.APP_DOWNLOADS = {
   }
 };
 if ('serviceWorker' in navigator) {
+  // all'apertura controlla subito se c'è una versione nuova; quando è pronta propone di ricaricare
+  const hadController = !!navigator.serviceWorker.controller;
+  let shown = false;
+  function offerReload() {
+    if (shown || !hadController) return; shown = true;
+    const bar = document.createElement('div'); bar.className = 'upd-bar'; bar.setAttribute('role', 'status');
+    bar.innerHTML = '<span>È disponibile una nuova versione del Compendio.</span><button class="btn small primary" type="button">Aggiorna ora</button>';
+    bar.querySelector('button').addEventListener('click', () => location.reload());
+    document.body.appendChild(bar);
+  }
+  navigator.serviceWorker.addEventListener('controllerchange', offerReload);
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('sw.js').catch(() => {});
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
+      const check = () => reg.update().catch(() => {});
+      check();
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+    }).catch(() => {});
   });
 }
