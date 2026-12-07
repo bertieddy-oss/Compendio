@@ -55,6 +55,9 @@ table.sim.wrap td{white-space:normal;min-width:140px}
 .panel{background:var(--surface);border:1px solid var(--line);padding:16px;min-width:0}
 .bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
 .bar h2{margin:0}
+.sortbar{display:flex;align-items:center;gap:8px;margin:4px 0 12px}
+.sortbar label{font-size:.9rem;color:var(--muted,#666)}
+.sortbar select{min-height:40px;width:auto;max-width:100%}
 .btnrow{display:flex;flex-wrap:wrap;gap:8px}
 
 .btn{font:inherit;font-weight:500;font-size:.95rem;line-height:1.2;padding:8px 13px;min-height:40px;border:1.5px solid var(--ink);background:var(--surface);color:var(--ink);border-radius:3px;cursor:pointer}
@@ -819,11 +822,23 @@ function cardHTML(c){
     ${pendingDel===c.id?`<button class="btn small danger" data-act="del-yes" ${id}>Conferma eliminazione</button>`:`<button class="btn small danger" data-act="del" ${id}>Elimina</button>`}
   </div></article>`;
 }
+const SORTS={nuove:'Più recenti prima',vecchie:'Più vecchie prima',az:'Nome A → Z',za:'Nome Z → A',tipo:'Tipo (PG, PNG, Mostro)',classe:'Classe',livello:'Livello (dal più alto)',pf:'PF massimi (dal più alto)',ca:'CA (dalla più alta)'};
+function sortedChars(){
+  const k=S.ui&&SORTS[S.ui.sort]?S.ui.sort:'vecchie',cmpN=(a,b)=>a.name.localeCompare(b.name,'it',{sensitivity:'base',numeric:true});
+  const lvl=c=>{const m=String(c.cls||'').match(/(\d+)(?!.*\d)/);return m?+m[1]:0;};
+  const L=S.chars.map((c,i)=>({c,i})),T={PG:0,PNG:1,Mostro:2};
+  const f={nuove:(a,b)=>b.i-a.i,vecchie:(a,b)=>a.i-b.i,az:(a,b)=>cmpN(a.c,b.c),za:(a,b)=>cmpN(b.c,a.c),
+    tipo:(a,b)=>(T[a.c.type]??3)-(T[b.c.type]??3)||cmpN(a.c,b.c),classe:(a,b)=>String(a.c.cls||'~').localeCompare(String(b.c.cls||'~'),'it')||cmpN(a.c,b.c),
+    livello:(a,b)=>lvl(b.c)-lvl(a.c)||cmpN(a.c,b.c),pf:(a,b)=>b.c.hpMax-a.c.hpMax||cmpN(a.c,b.c),ca:(a,b)=>acOf(b.c)-acOf(a.c)||cmpN(a.c,b.c)}[k];
+  return L.sort(f).map(x=>x.c);
+}
 function renderSchede(){
+  const so=S.ui&&SORTS[S.ui.sort]?S.ui.sort:'vecchie';
   $('#view-schede').innerHTML=`
   <div class="bar"><h2>Schede</h2><div class="btnrow"><button class="btn primary" data-act="new">Nuova scheda</button><button class="btn" data-act="import">Importa da testo</button></div></div>
   <p class="lead">Hai la foto di una scheda o del blocco statistiche di un mostro? Mandala a Claude in chat: riceverai il testo pronto da incollare in “Importa da testo”.</p>
-  ${S.chars.length?`<div class="cards">${S.chars.map(cardHTML).join('')}</div>`:'<p class="empty">Nessuna scheda. Creane una o importala da testo.</p>'}`;
+  ${S.chars.length>1?`<div class="sortbar"><label for="ch-sort">Ordina</label><select id="ch-sort">${Object.entries(SORTS).map(([k,l])=>`<option value="${k}" ${k===so?'selected':''}>${l}</option>`).join('')}</select></div>`:''}
+  ${S.chars.length?`<div class="cards">${sortedChars().map(cardHTML).join('')}</div>`:'<p class="empty">Nessuna scheda. Creane una o importala da testo.</p>'}`;
 }
 function cbRow(cb,isTurn){
   const ac=acOf(cb.c);const lv=Object.keys(cb.c.slots).filter(k=>+cb.c.slots[k]>0);
@@ -1274,7 +1289,9 @@ function onField(e){
 }
 document.addEventListener('input',e=>{onField(e);if(e.target.id==='house-notes'){S.houseNotes=e.target.value;save();}});
 document.addEventListener('change',e=>{
-  const t=e.target;onField(e);
+  const t=e.target;
+  if(t.id==='ch-sort'){S.ui=Object.assign({},S.ui,{sort:t.value});save();renderSchede();return;}
+  onField(e);
   if(t.dataset.rule){
     const k=t.dataset.rule,d=DEF_RULES[k];
     S.rules[k]=typeof d==='boolean'?t.checked:typeof d==='number'?(parseFloat(t.value)||0):t.value;
