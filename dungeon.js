@@ -651,7 +651,8 @@ Fogli A4 orizzontali con casella da 0,5 cm: 1 foglio = 55×36, 2×2 = 110×72, 3
         rows.push(row);
       } else if (sec === 'NOTE') notes.push(raw);
     }
-    while (rows.length && !rows[rows.length - 1].some(c => leg[c])) rows.pop();
+    while (rows.length && !rows[rows.length - 1].length) rows.pop();
+    if (!rows.some(r => r.some(c => leg[c]))) rows.length = 0;
     if (!rows.length) return { error: 'Manca la sezione GRIGLIA, oppure nessun simbolo della griglia è nella LEGENDA.' };
     const h = rows.length, w = Math.max(...rows.map(r => r.length));
     if (w < 5 || h < 5 || w > 200 || h > 200) return { error: `La griglia è ${w}×${h}: servono da 5 a 200 caselle per lato.` };
