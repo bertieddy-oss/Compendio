@@ -11,7 +11,7 @@ window.APP_DOWNLOADS = {
     return Promise.resolve({ status: 'saved' });
   }
 };
-if ('serviceWorker' in navigator) {
+if ('serviceWorker' in navigator && location.protocol !== 'app:') {
   // all'apertura controlla subito se c'è una versione nuova; quando è pronta propone di ricaricare
   const hadController = !!navigator.serviceWorker.controller;
   let shown = false;

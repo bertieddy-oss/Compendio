@@ -1,11 +1,11 @@
 // Compendio della Forgia per PC: apre l'app in una finestra propria, anche senza internet
-const { app, BrowserWindow, protocol, net, shell } = require('electron');
+const { app, BrowserWindow, protocol, net, shell, session } = require('electron');
 const path = require('path');
 const { pathToFileURL } = require('url');
 
 const ROOT = path.join(__dirname, 'app');
 protocol.registerSchemesAsPrivileged([
-  { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true, allowServiceWorkers: true } }
+  { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } }
 ]);
 
 function createWindow() {
@@ -21,7 +21,11 @@ function createWindow() {
   win.loadURL('app://compendio/index.html');
 }
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
+  // i file sono già nel programma: niente service worker né cache del browser, così ogni installazione nuova si vede subito
+  // (localStorage e IndexedDB, cioè mappe, party e schede, restano)
+  try { await session.defaultSession.clearStorageData({ storages: ['serviceworkers', 'cachestorage'] }); } catch (e) {}
+  try { await session.defaultSession.clearCache(); } catch (e) {}
   protocol.handle('app', req => {
     const u = new URL(req.url);
     let p = decodeURIComponent(u.pathname);
