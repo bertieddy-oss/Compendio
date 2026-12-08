@@ -283,6 +283,8 @@ var DUNGEON = (function () {
     const iw = root.querySelector('#dg-iw'); if (iw) iw.checked = !!cur.iw;
     const nt = root.querySelector('#dg-notes'); if (nt) nt.value = cur.notes || '';
   }
+  // dopo aver creato o aperto una mappa: la mostra intera e la porta in vista
+  function showWhole() { requestAnimationFrame(() => { const f = root.querySelector('[data-z="fit"]'), c = root.querySelector('.dg-wrap, #dg-wrap'); if (f) f.click(); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'center' }); }); }
   function switchTo(m) { cur = m; undo = []; redo = []; updUndo(); mapList(); draw(); saveAll(); pagesHint(); }
 
   function mount(el, helpers) {
@@ -424,7 +426,7 @@ var DUNGEON = (function () {
       else if (a === 'txt') {
         const ta = root.querySelector('#dg-txt'), r = parseText(ta.value);
         if (r.error) { H.toast(r.error); return; }
-        maps.unshift(r.map); switchTo(r.map); ta.value = '';
+        maps.unshift(r.map); switchTo(r.map); ta.value = ''; showWhole();
         H.toast(`«${r.map.name}» creata (${r.map.w}×${r.map.h})` + (r.warn ? ': ' + r.warn : '.'));
       }
       else if (a === 'rules') {
@@ -676,7 +678,7 @@ Fogli A4 orizzontali con casella da 0,5 cm: 1 foglio = 55×36, 2×2 = 110×72, 3
       if (!Array.isArray(o.cells) || !(w >= 5 && w <= 200 && h >= 5 && h <= 200) || o.cells.length !== w * h) throw new Error('formato');
       const cells = o.cells.map(v => (typeof v === 'string' && /^[sce]#[0-9a-f]{6}$/i.test(v)) ? v : '');
       const m = { id: uid(), name: String(o.name || (file.name || 'mappa').replace(/\.json$/i, '')).slice(0, 80), w, h, cells, sc: [1.5, 3, 5, 10].includes(+o.sc) ? +o.sc : 1.5, iw: !!o.iw, notes: String(o.notes || '').slice(0, 20000) };
-      maps.unshift(m); switchTo(m); H.toast(`«${m.name}» aperto`);
+      maps.unshift(m); switchTo(m); showWhole(); H.toast(`«${m.name}» aperto`);
     } catch (e) { H.toast('Questo file non è una mappa del compendio.'); }
   }
 
