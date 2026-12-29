@@ -89,6 +89,7 @@ function syncCustom() {
   for (let i = arr.length - 1; i >= 0; i--) if (arr[i].cu) arr.splice(i, 1);
   const base = arr.length; customMonsters().forEach((m, k) => { m._i = base + k; arr.push(m); });
   if (VIEWS.mostri && VIEWS.mostri.refresh) VIEWS.mostri.refresh();
+  if (VIEWS.npc && VIEWS.npc.refresh) VIEWS.npc.refresh();
 }
 
 /* stima del GS col metodo della Guida del DM (stessa logica dei dati) */
@@ -311,7 +312,7 @@ function bindSrc(root, onChange) {
 
 function makeList(cfg) {
   const st = { q: '', f: {}, sort: cfg.sorts[0][0], shown: 80, sel: null, txt: false };
-  let root, data, list = [];
+  let root, data, src, list = [];
   function filterOpts() {
     return cfg.filters.map(f => {
       if (f.type === 'check') return `<label class="chk"><input type="checkbox" data-f="${f.id}"> ${esc(f.label)}</label>`;
@@ -323,6 +324,7 @@ function makeList(cfg) {
     const q = norm(st.q).trim(); const words = q ? q.split(/\s+/) : [];
     list = data.filter(it => {
       if (!okGroup(it.g)) return false;
+      if (cfg.hide && cfg.hide(it)) return false;
       if (words.length) { const h = norm(cfg.hay(it, st.txt) + (cfg.trn && window.TRAD && TRAD.on ? ' ' + (TRAD.name(it.n) || '') : '')); if (!words.every(w => h.includes(w))) return false; }
       for (const f of cfg.filters) { const v = st.f[f.id]; if (v === undefined || v === '' || v === false) continue; if (!f.test(it, v)) return false; }
       return true;
@@ -335,7 +337,7 @@ function makeList(cfg) {
     const box = $('.rows', root), cnt = $('.count', root);
     const active = Object.values(st.f).filter(v => v !== '' && v !== false && v !== undefined).length;
     $('.more>summary span', root).textContent = active ? `Altri filtri (${active} attivi)` : 'Altri filtri';
-    cnt.innerHTML = `<span>${fmtN(list.length)} ${list.length === 1 ? cfg.one : cfg.many} su ${fmtN(data.length)}</span><span class="btnrow">${cfg.trn && window.TRAD && TRAD.on ? '<button class="btn small" data-trn>Traduci i nomi</button>' : ''}${(st.q || active) ? '<button class="btn small" data-reset>Azzera filtri</button>' : ''}</span>`;
+    cnt.innerHTML = `<span>${fmtN(list.length)} ${list.length === 1 ? cfg.one : cfg.many} su ${fmtN(cfg.hide ? data.filter(x => !cfg.hide(x)).length : data.length)}</span><span class="btnrow">${cfg.trn && window.TRAD && TRAD.on ? '<button class="btn small" data-trn>Traduci i nomi</button>' : ''}${(st.q || active) ? '<button class="btn small" data-reset>Azzera filtri</button>' : ''}</span>`;
     if (!list.length) { box.innerHTML = `<p class="empty">Nessun risultato. Prova a togliere qualche filtro o ad attivare altre fonti.</p>`; $('.more-btn', root).hidden = true; return; }
     const trn = cfg.trn && window.TRAD && TRAD.on;
     box.innerHTML = list.slice(0, st.shown).map(it => { const r = cfg.row(it); const tn = trn && TRAD.name(it.n); if (tn && tn !== it.n) { r.s = it.n + ' · ' + r.s; r.t = tn; } return `<button class="row" data-i="${it._i}" ${st.sel === it._i ? 'aria-current="true"' : ''}><span><b>${esc(r.t)}</b><small>${esc(r.s)}</small></span>${r.b != null ? `<span class="badge ${r.bc || ''}">${esc(r.b)}</span>` : ''}</button>`; }).join('');
@@ -354,7 +356,7 @@ function makeList(cfg) {
   async function mount(el) {
     root = el;
     el.innerHTML = `<div class="view-head"><h2>${esc(cfg.title)}</h2><p>${esc(cfg.intro)}</p></div><p class="loading">Caricamento…</p>`;
-    try { data = await loadMany([cfg.file], $('.loading', el)).then(r => r[0]); if (cfg.prep) data = cfg.prep(data); }
+    try { src = await loadMany([cfg.file], $('.loading', el)).then(r => r[0]); data = cfg.prep ? cfg.prep(src) : src; }
     catch (e) { $('.loading', el).textContent = 'Non riesco a caricare i dati. Ricarica la pagina.'; return; }
     el.innerHTML = `<div class="view-head"><h2>${esc(cfg.title)}</h2><p>${esc(cfg.intro)}</p></div>
     <div class="lv"><div>
@@ -404,7 +406,7 @@ function makeList(cfg) {
     $$('select[data-f]', root).forEach(sel => { const f = cfg.filters.find(x => x.id === sel.dataset.f); if (!f || f.type) return; const v = sel.value;
       sel.innerHTML = `<option value="">${esc(f.any || 'Qualsiasi')}</option>` + f.opts(data).map(([a, l]) => `<option value="${esc(a)}">${esc(l)}</option>`).join(''); sel.value = v; });
   }
-  return { mount, refresh: () => { if (!data) return; refreshOpts(); apply(); }, closeDetail: () => root && close() };
+  return { mount, refresh: () => { if (!data) return; if (cfg.live && cfg.prep) data = cfg.prep(src); refreshOpts(); apply(); }, closeDetail: () => root && close() };
 }
 
 /* ---------- schede di dettaglio riutilizzabili ---------- */
@@ -480,7 +482,7 @@ const abTxt = o => Object.entries(o).map(([k, v]) => `${sgn(v)} ${k}`).join(', '
 const srcOpts = d => [...new Set(d.filter(x => okGroup(x.g)).map(x => x.s))].sort((a, b) => a.localeCompare(b, 'it')).map(s => [s, s]);
 
 VIEWS.mostri = makeList({
-  key: 'mostri', trn: true, file: 'monsters', title: 'Mostri', intro: 'Bestiario completo con statistiche, azioni e tratti. Ogni mostro si manda alla Forgia o all\'Ordine con un tocco. GS con * = stimato col calcolatore.',
+  key: 'mostri', trn: true, file: 'monsters', hide: m => !!m.pk, title: 'Mostri', intro: 'Bestiario completo con statistiche, azioni e tratti. Ogni mostro si manda alla Forgia o all\'Ordine con un tocco. GS con * = stimato col calcolatore.',
   ph: 'Nome del mostro, es. goblin, drago rosso…', one: 'mostro', many: 'mostri',
   textSearch: true,
   hay: (m, txt) => m.n + ' ' + m.t + ' ' + (MTYPE[mtypeBase(m.t)] || '') + (txt ? ' ' + [m.tr, m.act, m.ba, m.re, m.le].map(a => (a || []).map(b => b[0] + ' ' + b[1]).join(' ')).join(' ') + ' ' + (m.d || '') + ' ' + (m.sk || '') + ' ' + (m.lg || '') : ''),
@@ -490,12 +492,32 @@ VIEWS.mostri = makeList({
     { id: 'crmin', label: 'GS minimo', opts: () => CR_LIST.map(c => [c, c]), test: (m, v) => crNum(m.cr) >= crNum(v) },
     { id: 'crmax', label: 'GS massimo', opts: () => CR_LIST.map(c => [c, c]), test: (m, v) => m.cr !== '' && crNum(m.cr) <= crNum(v) },
     { id: 'env', label: 'Ambiente', opts: () => Object.entries(ENV), test: (m, v) => norm(m.env).includes(v) },
-    { id: 'src', label: 'Manuale', opts: srcOpts, test: (m, v) => m.s === v },
+    { id: 'src', label: 'Manuale', opts: d => srcOpts(d.filter(x => !x.pk)), test: (m, v) => m.s === v },
     { id: 'leg', label: 'Solo con azioni leggendarie', type: 'check', test: m => !!m.le },
     { id: 'cast', label: 'Solo incantatori', type: 'check', test: m => !!m.spl }
   ],
   sorts: [['nome', 'Nome', (a, b) => a.n.localeCompare(b.n)], ['gs', 'Grado di sfida, crescente', (a, b) => crNum(a.cr) - crNum(b.cr) || a.n.localeCompare(b.n)], ['gsd', 'Grado di sfida, decrescente', (a, b) => crNum(b.cr) - crNum(a.cr) || a.n.localeCompare(b.n)], ['pf', 'Punti ferita', (a, b) => parseInt(b.hp) - parseInt(a.hp)], ['ca', 'Classe Armatura', (a, b) => parseInt(b.ac) - parseInt(a.ac)]],
   row: m => ({ t: m.n, s: `${MTYPE[mtypeBase(m.t)] || m.t} · ${SIZE[m.sz] || m.sz} · ${m.s}`, b: m.cr ? 'GS ' + m.cr + (m.cre ? '*' : '') : m.crv ? 'GS var.' : '—' }),
+  detail: m => monsterHTML(m) + monsterActions(),
+  bind: (m, d) => bindMonster(m, d)
+});
+
+/* NPC: solo i manuali di PNG importati da file (es. Essential NPCs) */
+const npcArch = m => m.n.split(' GS ')[0].replace(/ \(.*$/, '');
+VIEWS.npc = makeList({
+  key: 'npc', trn: true, file: 'monsters', live: true, title: 'NPC', intro: 'I PNG con statistiche dei manuali importati (I miei mostri › Importa da file, oppure un pacchetto). Si mandano alla Forgia, all\'Ordine con l\'iniziativa già tirata, ai Party e agli Incontri.',
+  ph: 'Nome o archetipo, es. guardia, capitano…', one: 'NPC', many: 'NPC', textSearch: true,
+  prep: all => all.filter(m => m.pk).map((m, k) => Object.assign({}, m, { _i: k })),
+  hay: (m, txt) => m.n + (txt ? ' ' + [m.tr, m.act, m.ba, m.re, m.le].map(a => (a || []).map(b => b[0] + ' ' + b[1]).join(' ')).join(' ') + ' ' + (m.d || '') : ''),
+  filters: [
+    { id: 'arch', label: 'Archetipo', opts: d => [...new Set(d.map(npcArch))].sort((a, b) => a.localeCompare(b, 'it')).map(a => [a, a]), test: (m, v) => npcArch(m) === v },
+    { id: 'crmin', label: 'GS minimo', opts: () => CR_LIST.map(c => [c, c]), test: (m, v) => crNum(m.cr) >= crNum(v) },
+    { id: 'crmax', label: 'GS massimo', opts: () => CR_LIST.map(c => [c, c]), test: (m, v) => m.cr !== '' && crNum(m.cr) <= crNum(v) },
+    { id: 'src', label: 'Manuale', opts: d => [...new Set(d.map(m => m.pk))].map(s => [s, s]), test: (m, v) => m.pk === v },
+    { id: 'cast', label: 'Solo incantatori', type: 'check', test: m => !!m.spl || [m.tr, m.act].some(a => (a || []).some(b => /spellcasting/i.test(b[0]))) }
+  ],
+  sorts: [['nome', 'Archetipo e GS', (a, b) => npcArch(a).localeCompare(npcArch(b), 'it') || crNum(a.cr) - crNum(b.cr)], ['gs', 'Grado di sfida, crescente', (a, b) => crNum(a.cr) - crNum(b.cr) || a.n.localeCompare(b.n)], ['gsd', 'Grado di sfida, decrescente', (a, b) => crNum(b.cr) - crNum(a.cr) || a.n.localeCompare(b.n)]],
+  row: m => ({ t: m.n, s: `${SIZE[m.sz] || m.sz} · ${m.pk}`, b: m.cr ? 'GS ' + m.cr : '—' }),
   detail: m => monsterHTML(m) + monsterActions(),
   bind: (m, d) => bindMonster(m, d)
 });
@@ -968,7 +990,7 @@ trButton();
 /* ================= navigazione ================= */
 const main = $('#main');
 const sections = {};
-const ORDER = ['mostri', 'personali', 'incantesimi', 'oggetti', 'classi', 'razze', 'talenti', 'png', 'estrattore', 'nomi', 'dungeon', 'scheda', 'party', 'incontri', 'forgia', 'ordine', 'pacchetto'];
+const ORDER = ['mostri', 'npc', 'personali', 'incantesimi', 'oggetti', 'classi', 'razze', 'talenti', 'png', 'estrattore', 'nomi', 'dungeon', 'scheda', 'party', 'incontri', 'forgia', 'ordine', 'pacchetto'];
 let curView = null;
 function route() {
   let h = location.hash.slice(1); if (!ORDER.includes(h)) h = STORE.get('compendio-vista', 'mostri'); if (!ORDER.includes(h)) h = 'mostri';

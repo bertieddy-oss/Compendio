@@ -142,13 +142,13 @@ Branchi di questi lupi scheletrici vagano nei boschi dove si è combattuta un'an
     blocks.forEach((b, i) => { const r = parseOne(b); if (r.error) bad.push(i + 1); else { r.m.id = 'k' + i.toString(36) + Math.random().toString(36).slice(2, 7); mons.push(r.m); } });
     const name = (mons[0] && mons[0].s && mons[0].s !== 'I miei mostri') ? mons[0].s : file.name.replace(/\.[^.]+$/, '');
     try { await C.PACKS.put(name, mons); } catch (e) { out.innerHTML = '<p class="hint">Questo browser non permette di salvare un manuale così grande.</p>'; return; }
-    out.innerHTML = `<p class="ok">«${E(name)}»: ${mons.length} mostri importati${bad.length ? `, ${bad.length} blocchi non letti` : ''}. Li trovi in Mostri, filtrando per fonte.</p>`;
+    out.innerHTML = `<p class="ok">«${E(name)}»: ${mons.length} mostri importati${bad.length ? `, ${bad.length} blocchi non letti` : ''}. Li trovi nella sezione NPC.</p>`;
     renderPacks();
   }
   function renderPacks() {
     const box = root.querySelector('#pm-packs'), ps = C.PACKS.list;
     root.querySelector('#pm-packs-box').hidden = !ps.length;
-    box.innerHTML = ps.map(p => `<div class="row pm-row" role="group"><span><b>${E(p.name)}</b><small>${p.monsters.length} mostri</small></span><span class="btnrow"><button class="btn small" data-pk="${E(p.name)}">Vedi in Mostri</button><button class="btn small" data-pkx="${E(p.name)}">Elimina</button></span></div>`).join('');
+    box.innerHTML = ps.map(p => `<div class="row pm-row" role="group"><span><b>${E(p.name)}</b><small>${p.monsters.length} mostri</small></span><span class="btnrow"><button class="btn small" data-pk="${E(p.name)}">Apri in NPC</button><button class="btn small" data-pkx="${E(p.name)}">Elimina</button></span></div>`).join('');
   }
   function setEdit(id) {
     editId = id; root.querySelector('#pm-go').textContent = id ? 'Salva le modifiche' : 'Importa';
@@ -171,7 +171,7 @@ Branchi di questi lupi scheletrici vagano nei boschi dove si è combattuta un'an
         <textarea id="pm-text" rows="14" placeholder="Incolla qui il testo del mostro. Più mostri insieme vanno separati da una riga con ---" aria-label="Testo del mostro"></textarea>
         <div class="btnrow"><button class="btn primary" id="pm-go">Importa</button><button class="btn" id="pm-cancel" hidden>Annulla modifica</button><button class="btn" id="pm-sample">Inserisci esempio</button><button class="btn" id="pm-help">Formato</button><button class="btn" id="pm-file">Importa da file</button><input type="file" id="pm-fin" accept=".txt,text/plain" hidden></div>
         <div id="pm-msg" aria-live="polite"></div></section>
-      <section class="panel" id="pm-packs-box" hidden><h3>Manuali importati</h3><p class="hint">I mostri dei manuali importati da file compaiono in Mostri (filtra per fonte), negli Incontri, nei Party e si mandano alla Forgia e all'Ordine.</p><div class="saved" id="pm-packs"></div></section>
+      <section class="panel" id="pm-packs-box" hidden><h3>Manuali importati</h3><p class="hint">I manuali di PNG importati da file compaiono nella sezione NPC; si usano anche negli Incontri e nei Party e si mandano alla Forgia e all'Ordine.</p><div class="saved" id="pm-packs"></div></section>
       <section class="panel"><div class="bar2"><h3>Elenco</h3><span class="btnrow"><span class="hint" id="pm-count"></span><button class="btn small" id="pm-copy">Copia tutti (backup)</button></span></div><div class="saved" id="pm-list"></div></section>
     </div>`;
     await C.loadMany(['monsters']).catch(() => {});
@@ -182,7 +182,7 @@ Branchi di questi lupi scheletrici vagano nei boschi dove si è combattuta un'an
       const find = id => (C.DATA.monsters || []).find(m => m.cu && m.id === id);
       if (b.id === 'pm-go') importText();
       else if (b.id === 'pm-file') root.querySelector('#pm-fin').click();
-      else if (b.dataset.pk) { location.hash = '#mostri'; C.toast(`In Mostri apri «Altri filtri» e scegli Manuale: ${b.dataset.pk}`); }
+      else if (b.dataset.pk) location.hash = '#npc';
       else if (b.dataset.pkx) {
         if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Conferma'; setTimeout(() => { b.dataset.sure = ''; b.textContent = 'Elimina'; }, 3000); return; }
         C.PACKS.del(b.dataset.pkx).then(() => { renderPacks(); C.toast('Manuale eliminato'); });
