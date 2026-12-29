@@ -74,7 +74,16 @@ const rarCls = r => r ? 'rar-' + r.replace(' ', '-') : '';
 
 /* ================= mostri personalizzati ================= */
 const PERS_KEY = 'compendio-mostri-personali-v1';
-const customMonsters = () => (STORE.get(PERS_KEY, []) || []).map(m => Object.assign({}, m, { g: 'pers', cu: 1 }));
+/* pacchetti di mostri importati da file (es. un manuale intero): stanno in IndexedDB, che regge molti più dati di localStorage */
+const PACKS = {
+  db: null, list: [],
+  open() { if (!this.db) this.db = new Promise((res, rej) => { try { const r = indexedDB.open('compendio-pacchetti', 1); r.onupgradeneeded = () => r.result.createObjectStore('p'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); } catch (e) { rej(e); } }); return this.db; },
+  async tx(mode, fn) { const db = await this.open(); return new Promise((res, rej) => { const t = db.transaction('p', mode), st = t.objectStore('p'); const r = fn(st); t.oncomplete = () => res(r && r.result); t.onerror = () => rej(t.error); }); },
+  async load() { try { const all = await this.tx('readonly', st => st.getAll()); this.list = (all || []).filter(p => p && Array.isArray(p.monsters)); } catch (e) { this.list = []; } syncCustom(); return this.list; },
+  async put(name, monsters) { await this.tx('readwrite', st => st.put({ name, monsters, at: Date.now() }, name)); return this.load(); },
+  async del(name) { await this.tx('readwrite', st => st.delete(name)); return this.load(); }
+};
+const customMonsters = () => [...(STORE.get(PERS_KEY, []) || []), ...PACKS.list.flatMap(p => p.monsters.map(m => Object.assign({}, m, { pk: p.name })))].map(m => Object.assign({}, m, { g: 'pers', cu: 1 }));
 function syncCustom() {
   const arr = DATA.monsters; if (!arr) return;
   for (let i = arr.length - 1; i >= 0; i--) if (arr[i].cu) arr.splice(i, 1);
@@ -172,7 +181,9 @@ function addToOrdine(entries) {
   reloadTool('ordine');
   toast(entries.length > 1 ? `${entries.length} aggiunti all'Ordine` : `${entries[0].name} aggiunto all'Ordine con ${entries[0].value} (${entries[0].txt})`);
 }
-const rollInit = dex => { const d = rnd(20), m = mod(dex); return { value: d + m, txt: `d20 ${d} ${m >= 0 ? '+' : '−'} ${Math.abs(m)}` }; };
+// modificatore d'iniziativa: quello scritto (mostri 2024, PNG, schede) oppure la Destrezza
+const initMod = (dex, ini) => (ini !== undefined && ini !== null && ini !== '' && !isNaN(+ini)) ? +ini : mod(dex);
+const rollInit = (dex, ini) => { const d = rnd(20), m = initMod(dex, ini); return { value: d + m, txt: `d20 ${d} ${m >= 0 ? '+' : '−'} ${Math.abs(m)}` }; };
 
 function forgiaText(c) {
   const L = [`NOME: ${c.name}`, `TIPO: ${c.type}`];
@@ -250,7 +261,7 @@ const isCombatSpell = sp => /\d+d\d+\s+\w+\s+damage|regains? .*hit points/i.test
 function monsterToChar(m, name) {
   const stats = {}; ABIL.forEach((k, i) => { stats[k] = m.ab[i]; });
   const c = blankChar({ name: name || m.n, type: 'Mostro', hp: parseInt(m.hp, 10) || 1, acMode: String(parseInt(m.ac, 10) || 10), prof: profByCR(m.cr), speed: speedIt(m.sp), stats });
-  c.hpMax = c.hp;
+  c.hpMax = c.hp; if (m.ini !== undefined && m.ini !== null && !isNaN(+m.ini)) c.iniz = +m.ini;
   c.saves = (m.sv || '').split(',').map(x => statOf(x.trim())).filter(Boolean);
   const lst = s => dmgIt(s || '').split(/[;,]/).map(x => x.trim()).filter(Boolean);
   c.resist = lst(m.rs); c.immune = lst(m.im); c.vuln = lst(m.vu);
@@ -388,7 +399,12 @@ function makeList(cfg) {
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && !dlg.open) close(); });
     apply();
   }
-  return { mount, refresh: () => data && apply(), closeDetail: () => root && close() };
+  // i filtri a tendina si ricostruiscono (es. un manuale importato aggiunge una fonte)
+  function refreshOpts() {
+    $$('select[data-f]', root).forEach(sel => { const f = cfg.filters.find(x => x.id === sel.dataset.f); if (!f || f.type) return; const v = sel.value;
+      sel.innerHTML = `<option value="">${esc(f.any || 'Qualsiasi')}</option>` + f.opts(data).map(([a, l]) => `<option value="${esc(a)}">${esc(l)}</option>`).join(''); sel.value = v; });
+  }
+  return { mount, refresh: () => { if (!data) return; refreshOpts(); apply(); }, closeDetail: () => root && close() };
 }
 
 /* ---------- schede di dettaglio riutilizzabili ---------- */
@@ -397,7 +413,7 @@ function monsterHTML(m) {
   const tb = MTYPE[mtypeBase(m.t)] || m.t;
   const extra = m.t.includes('(') ? ' ' + m.t.slice(m.t.indexOf('(')) : '';
   const blocks = (arr, title) => arr && arr.length ? `<h3>${title}</h3>${arr.map(b => `<div class="blk">${b[0] ? `<span class="nm">${esc(b[0])}.</span> ` : ''}${fmt(b[1]).replace('<div class="txt"><p>', '<div class="txt"><p>')}</div>`).join('')}` : '';
-  const kv = [['Classe Armatura', m.ac], ['Punti ferita', m.hp], ['Velocità', speedIt(m.sp)]];
+  const kv = [['Classe Armatura', m.ac], ['Iniziativa', sgn(initMod(m.ab[1], m.ini))], ['Punti ferita', m.hp], ['Velocità', speedIt(m.sp)]];
   const kv2 = [['Tiri salvezza', m.sv], ['Abilità', m.sk], ['Vulnerabilità', m.vu && dmgIt(m.vu)], ['Resistenze', m.rs && dmgIt(m.rs)], ['Immunità ai danni', m.im && dmgIt(m.im)], ['Immunità alle condizioni', m.ci], ['Sensi', [m.se, m.pp ? `Percezione passiva ${m.pp}` : ''].filter(Boolean).join(', ')], ['Linguaggi', m.lg], ['Grado di sfida', m.cr ? `${m.cr} (${fmtN(XP[m.cr] || 0)} PE) · competenza ${sgn(profByCR(m.cr))}${m.cre ? ` · stimato col calcolatore${m.crn ? ', ' + m.crn : ''}` : ''}` : m.crv ? 'variabile: dipende dal livello del personaggio o dell\'incantatore' : '—'], ['Ambiente', m.env && m.env.split(',').map(x => ENV[x.trim().toLowerCase()] || x.trim()).join(', ')]];
   const mk = m.cu ? 'p:' + m.id : m.n + '|' + m.s;
   return `<h2>${esc(m.n)}</h2><p class="d-sub">${esc(tb)}${esc(extra)} di taglia ${esc(sz.toLowerCase())}, ${esc(ALIGN_IT(m.al))}</p>
@@ -423,7 +439,7 @@ function bindMonster(m, d, baseName) {
     const nm = baseName || m.n;
     const names = q > 1 ? Array.from({ length: q }, (_, i) => `${nm} ${i + 1}`) : [nm];
     if (b.dataset.act === 'forgia') addToForgia(names.map(n => monsterToChar(m, n)));
-    else if (b.dataset.act === 'ordine') addToOrdine(names.map(n => Object.assign({ name: n }, rollInit(m.ab[1]))));
+    else if (b.dataset.act === 'ordine') addToOrdine(names.map(n => Object.assign({ name: n }, rollInit(m.ab[1], m.ini))));
     else if (b.dataset.act === 'testo') copyText(names.map(n => forgiaText(monsterToChar(m, n))).join('\n---\n'), 'Testo per «Importa da testo»');
   });
 }
@@ -466,7 +482,8 @@ const srcOpts = d => [...new Set(d.filter(x => okGroup(x.g)).map(x => x.s))].sor
 VIEWS.mostri = makeList({
   key: 'mostri', trn: true, file: 'monsters', title: 'Mostri', intro: 'Bestiario completo con statistiche, azioni e tratti. Ogni mostro si manda alla Forgia o all\'Ordine con un tocco. GS con * = stimato col calcolatore.',
   ph: 'Nome del mostro, es. goblin, drago rosso…', one: 'mostro', many: 'mostri',
-  hay: m => m.n + ' ' + m.t + ' ' + (MTYPE[mtypeBase(m.t)] || ''),
+  textSearch: true,
+  hay: (m, txt) => m.n + ' ' + m.t + ' ' + (MTYPE[mtypeBase(m.t)] || '') + (txt ? ' ' + [m.tr, m.act, m.ba, m.re, m.le].map(a => (a || []).map(b => b[0] + ' ' + b[1]).join(' ')).join(' ') + ' ' + (m.d || '') + ' ' + (m.sk || '') + ' ' + (m.lg || '') : ''),
   filters: [
     { id: 'tipo', label: 'Tipo', opts: () => Object.entries(MTYPE).sort((a, b) => a[1].localeCompare(b[1], 'it')), test: (m, v) => mtypeBase(m.t) === v },
     { id: 'taglia', label: 'Taglia', opts: () => Object.entries(SIZE), test: (m, v) => m.sz === v },
@@ -788,7 +805,7 @@ const NPCV = (() => {
       if (g === 'rename') { const nm = NAMES.one(opts.people || NAMES.peopleFor(cur.race), opts.gender); cur.name = nm.full; show(); }
       else if (g === 'persona') { const T = NAMES.TRAITS; cur.persona = Object.assign({ Aspetto: pick(T.aspetto), Carattere: pick(T.carattere), Motivazione: pick(T.motivazione), Segreto: pick(T.segreto), Manierismo: pick(T.manierismo) }, cur.cls ? {} : { Mestiere: pick(NAMES.JOBS) }); show(); }
       else if (g === 'forgia') addToForgia([toChar(cur)]);
-      else if (g === 'ordine') addToOrdine([Object.assign({ name: cur.name }, rollInit(cur.stats.DES))]);
+      else if (g === 'ordine') addToOrdine([Object.assign({ name: cur.name }, rollInit(cur.stats.DES, cur.iniz))]);
       else if (g === 'text') copyText(forgiaText(toChar(cur)), 'Testo per «Importa da testo»');
       else if (g === 'save') { const s = saved(); s.unshift(JSON.parse(JSON.stringify(cur))); STORE.set('compendio-png-salvati', s.slice(0, 100)); renderSaved(); toast(`${cur.name} salvato`); }
       else if (t.dataset.sp) { const sp = DATA.spells.find(s => s.n === t.dataset.sp); if (sp) openDlg(sp.n, spellHTML(sp).replace(/<h2>.*?<\/h2>/, '')); }
@@ -899,7 +916,7 @@ const downloads = () => dlP || (dlP = (window.claude && typeof window.claude.use
 VIEWS.dungeon = { mount: el => DUNGEON.mount(el, { toast, openDlg, esc, STORE, downloads }), refresh: () => DUNGEON.refresh() };
 
 /* ================= scheda del personaggio ================= */
-const COMP = { PARTY_KEY, partyStore, partySave, partyAdd, addToCombat, npcToChar, reloadTool, estimateCR, PERS_KEY, syncCustom, CR_LIST, SIZE, MTYPE, ABIL, DMG, crNum, XP, monsterHTML, monsterToChar, rollInit, addToOrdine, STORE, toast, openDlg, esc, copyText, loadMany, DATA, SKILL, okGroup, raceIt, clsIt, subGroup, SKIP_CF, statOf, DMG_CODE, spellToForgia, spellHTML, bindSpell, fmt, blankChar, addToForgia, downloads };
+const COMP = { PACKS, initMod, PARTY_KEY, partyStore, partySave, partyAdd, addToCombat, npcToChar, reloadTool, estimateCR, PERS_KEY, syncCustom, CR_LIST, SIZE, MTYPE, ABIL, DMG, crNum, XP, monsterHTML, monsterToChar, rollInit, addToOrdine, STORE, toast, openDlg, esc, copyText, loadMany, DATA, SKILL, okGroup, raceIt, clsIt, subGroup, SKIP_CF, statOf, DMG_CODE, spellToForgia, spellHTML, bindSpell, fmt, blankChar, addToForgia, downloads };
 VIEWS.scheda = { mount: el => SCHEDA.mount(el, COMP), refresh: () => SCHEDA.refresh() };
 VIEWS.incontri = { mount: el => INCONTRI.mount(el, COMP), refresh: () => INCONTRI.refresh() };
 VIEWS.personali = { mount: el => PERSONALI.mount(el, COMP), refresh: () => PERSONALI.refresh() };
@@ -968,4 +985,5 @@ const setTop = () => document.documentElement.style.setProperty('--top', $('head
 new ResizeObserver(setTop).observe($('header.top'));
 window.addEventListener('hashchange', route);
 route();
+PACKS.load();
 }

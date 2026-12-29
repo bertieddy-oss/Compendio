@@ -349,6 +349,7 @@ function normChar(o){
   c.stats=Object.assign({FOR:10,DES:10,COS:10,INT:10,SAG:10,CAR:10},o&&o.stats);
   ['saves','resist','immune','vuln','weapons','armors','spells'].forEach(k=>{if(!Array.isArray(c[k]))c[k]=[];});
   c.attacks=Math.max(1,Math.min(10,parseInt(c.attacks,10)||1));
+  c.iniz=(c.iniz===''||c.iniz==null||isNaN(parseInt(c.iniz,10)))?null:parseInt(c.iniz,10);
   if(!c.slots||typeof c.slots!=='object')c.slots={};
   [...c.weapons,...c.armors,...c.spells].forEach(x=>{if(!x.id)x.id=uid();});
   if(!c.id)c.id=uid();
@@ -413,7 +414,7 @@ function diceDesc(expr,R){
 
 /* ---------- formato testo ---------- */
 function normKey(k){return String(k).toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().replace(/[\s-]+/g,'_');}
-const KEY_ALIAS={ATTACCO_EXTRA:'ATTACCHI',ATTACCHI_PER_AZIONE:'ATTACCHI',MULTIATTACCO:'ATTACCHI',PUNTI_FERITA:'PF',HP:'PF',CLASSE_ARMATURA:'CA',AC:'CA',BONUS_COMPETENZA:'COMPETENZA',COMP:'COMPETENZA',VELOCITA:'VELOCITA',
+const KEY_ALIAS={MODIFICATORE_INIZIATIVA:'INIZIATIVA',BONUS_INIZIATIVA:'INIZIATIVA',INIZ:'INIZIATIVA',INIT:'INIZIATIVA',INITIATIVE:'INIZIATIVA',ATTACCO_EXTRA:'ATTACCHI',ATTACCHI_PER_AZIONE:'ATTACCHI',MULTIATTACCO:'ATTACCHI',PUNTI_FERITA:'PF',HP:'PF',CLASSE_ARMATURA:'CA',AC:'CA',BONUS_COMPETENZA:'COMPETENZA',COMP:'COMPETENZA',VELOCITA:'VELOCITA',
   TIRI_SALVEZZA:'TS',RESISTENZA:'RESISTENZE',CARATTERISTICA_INCANTATORE:'CAR_INCANTATORE',INCANTATORE:'CAR_INCANTATORE',
   SLOT_INCANTESIMI:'SLOT',NOTA:'NOTE',NAME:'NOME',TYPE:'TIPO',SPECIE:'RAZZA',PFMAX:'PF_MAX',PF_MASSIMI:'PF_MAX'};
 function statOf(s){const t=normKey(s||'').slice(0,3);const map={STR:'FOR',DEX:'DES',CON:'COS',WIS:'SAG',CHA:'CAR'};const v=map[t]||t;return STATS.includes(v)?v:'';}
@@ -504,6 +505,7 @@ function parseOne(text){
       case'CAR_INCANTATORE':c.castStat=statOf(v);break;
       case'SLOT':c.slots={};for(const m of v.matchAll(/(\d)\s*[=:°]\s*(\d+)/g))c.slots[m[1]]=+m[2];break;
       case'NOTE':c.notes=c.notes?c.notes+'\n'+v:v;break;
+      case'INIZIATIVA':{const n=parseInt(String(v).replace('−','-').replace('+',''),10);c.iniz=isNaN(n)?null:n;break;}
       case'ATTACCHI':{const n=parseInt(v,10);if(!isNaN(n))c.attacks=Math.max(1,Math.min(10,n));break;}
       default:warnings.push(`campo sconosciuto “${kv[1]}”`);
     }
@@ -524,6 +526,7 @@ function toText(c){
   L.push(`PF: ${c.hp}/${c.hpMax}`,`CA: ${c.acMode}`,`COMPETENZA: ${sgn(c.prof)}`);
   if(c.speed)L.push(`VELOCITÀ: ${c.speed}`);
   if(c.attacks>1)L.push(`ATTACCHI: ${c.attacks}`);
+  if(c.iniz!=null)L.push(`INIZIATIVA: ${sgn(c.iniz)}`);
   L.push(STATS.map(s=>`${s} ${c.stats[s]}`).join(' | '));
   if(c.saves.length)L.push(`TS: ${c.saves.join(', ')}`);
   if(c.resist.length)L.push(`RESISTENZE: ${c.resist.join(', ')}`);
@@ -608,7 +611,8 @@ function listActions(cb){
 const usesLeft=(cb,x)=>!x.uses||((cb.used||{})[x.id]||0)<x.uses;
 const needsSlot=(cb,s,R)=>s.level>0&&R.useSlots&&!(s.persist&&(cb.active||{})[s.id]);
 const canCast=(cb,s,R)=>usesLeft(cb,s)&&(!needsSlot(cb,s,R)||(cb.slots[s.level]||0)>0);
-function rollInit(cb,R){const p=parseExpr(R.initDie);let t=p.flat;p.dice.forEach(g=>{for(let i=0;i<g.n;i++)t+=g.sign*rollPlain(g.s);});return t+mod(cb.c.stats.DES)+R.initBonus;}
+function rollInit(cb,R){const p=parseExpr(R.initDie);let t=p.flat;p.dice.forEach(g=>{for(let i=0;i<g.n;i++)t+=g.sign*rollPlain(g.s);});return t+initModC(cb.c)+R.initBonus;}
+const initModC=c=>c.iniz!=null&&!isNaN(c.iniz)?+c.iniz:mod(c.stats.DES);
 function rollD20(adv,manual){
   const a=manual&&manual.length?manual[0]:rollPlain(20);
   let b=null;
@@ -875,7 +879,7 @@ function cardHTML(c){
   return `<article class="card t-${c.type}">
   <div class="card-h"><h3>${esc(c.name)}</h3><span class="tag">${c.type}</span></div>
   <p class="meta">${esc([c.cls,c.race].filter(Boolean).join(', '))||'Nessuna classe indicata'}</p>
-  <div class="nums"><span><b>${c.hp}</b>/${c.hpMax} PF</span><span><b>${acOf(c)}</b> CA</span><span><b>${sgn(c.prof)}</b> competenza</span></div>
+  <div class="nums"><span><b>${c.hp}</b>/${c.hpMax} PF</span><span><b>${acOf(c)}</b> CA</span><span><b>${sgn(c.prof)}</b> competenza</span><span><b>${sgn(initModC(c))}</b> iniziativa</span></div>
   <p class="meta">${c.weapons.length} armi o attacchi, ${c.armors.length} armature, ${c.spells.length} incantesimi</p>
   <div class="btnrow">
     <button class="btn small" data-act="edit" ${id}>Modifica</button>
@@ -1128,6 +1132,7 @@ const GUIDE=`<details class="guide"><summary>Come scrivere il testo</summary>
 <p><b>[INCANTESIMI]</b> nome | livello | attacco, TS e caratteristica, automatico, cura o altro | danni e tipo | opzioni<br><code>Palla di fuoco | 3 | TS DES | 8d6 fuoco | metà | bersagli 4</code><br><code>Cura ferite | 1 | cura | 1d8+mod</code> (mod = modificatore da incantatore)</p>
 <p><b>Opzioni per armi e incantesimi</b>: <code>azione bonus</code>, <code>usi 2</code> (usi per scontro), <code>personale</code> (solo su di sé), <code>persistente</code> (lo slot si spende al primo lancio, poi resta attivo)<br><code>Parola guaritrice | 1 | cura | 2d4+mod | azione bonus</code><br><code>Recuperare energie | 0 | cura | 1d10+5 | azione bonus | usi 2 | personale</code><br><code>Arma spirituale | 2 | attacco | 1d8+mod forza | azione bonus | persistente</code></p>
 <p><b>ATTACCHI: 2</b> numero di attacchi con l'azione Attacco (Attacco extra o multiattacco).</p>
+<p><b>INIZIATIVA: +6</b> modificatore d'iniziativa, se è diverso dalla Destrezza (talento Allerta, mostri 2024). Se manca si usa la Destrezza.</p>
 </details>`;
 function openImport(){
   openDlg(`<div class="dlg"><div class="dlg-head"><h2>Importa da testo</h2><button class="icon" data-act="dlg-close" aria-label="Chiudi">✕</button></div>
@@ -1159,7 +1164,7 @@ function editorHTML(){
       <label class="f">Tipo<select data-f="type">${['PG','PNG','Mostro'].map(t=>`<option ${D.type===t?'selected':''}>${t}</option>`).join('')}</select></label>
       ${fI('Classe e livello','cls',D.cls)}${fI('Razza','race',D.race)}
       ${fI('PF attuali','hp',D.hp,'number')}${fI('PF massimi','hpMax',D.hpMax,'number')}
-      ${fI('CA: auto o numero','acMode',D.acMode)}${fI('Bonus di competenza','prof',D.prof,'number')}${fI('Velocità','speed',D.speed)}${fI('Attacchi per azione (Attacco extra, multiattacco)','attacks',D.attacks,'number')}
+      ${fI('CA: auto o numero','acMode',D.acMode)}${fI('Bonus di competenza','prof',D.prof,'number')}${fI('Velocità','speed',D.speed)}${fI('Attacchi per azione (Attacco extra, multiattacco)','attacks',D.attacks,'number')}${fI('Modificatore d\'iniziativa (vuoto = Destrezza)','iniz',D.iniz==null?'':D.iniz,'number')}
     </div>
     <p class="hint" id="ca-prev"></p>
     <h3>Caratteristiche</h3>
@@ -1350,7 +1355,7 @@ function onField(e){
   const t=e.target;
   if(ED&&dlg.contains(t)){
     const D=ED.d;
-    if(t.dataset.f){const f=t.dataset.f;D[f]=['hp','hpMax','prof'].includes(f)?(parseInt(t.value,10)||0):f==='attacks'?Math.max(1,Math.min(10,parseInt(t.value,10)||1)):t.value;previews();return;}
+    if(t.dataset.f){const f=t.dataset.f;D[f]=['hp','hpMax','prof'].includes(f)?(parseInt(t.value,10)||0):f==='iniz'?(t.value.trim()===''||isNaN(parseInt(t.value,10))?null:parseInt(t.value,10)):f==='attacks'?Math.max(1,Math.min(10,parseInt(t.value,10)||1)):t.value;previews();return;}
     if(t.dataset.stat){D.stats[t.dataset.stat]=parseInt(t.value,10)||0;const o=$('#mod-'+t.dataset.stat);if(o)o.textContent=sgn(mod(D.stats[t.dataset.stat]));previews();return;}
     if(t.dataset.save){const s=t.dataset.save;D.saves=D.saves.filter(x=>x!==s);if(t.checked)D.saves.push(s);return;}
     if(t.dataset.slot){D.slots[t.dataset.slot]=Math.max(0,parseInt(t.value,10)||0);return;}

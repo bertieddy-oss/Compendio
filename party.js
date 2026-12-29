@@ -38,7 +38,7 @@ var PARTY = (function () {
   function rolls(p) {
     const same = {};
     return expand(p).map(x => {
-      const r = p.sameInit && x.m.q > 1 ? (same[x.m.id] = same[x.m.id] || C.rollInit(x.m.c.stats.DES)) : C.rollInit(x.m.c.stats.DES);
+      const r = p.sameInit && x.m.q > 1 ? (same[x.m.id] = same[x.m.id] || C.rollInit(x.m.c.stats.DES, x.m.c.iniz)) : C.rollInit(x.m.c.stats.DES, x.m.c.iniz);
       return Object.assign({}, x, { r });
     });
   }
@@ -182,7 +182,7 @@ var PARTY = (function () {
       st.enc = p.members.map(m => {
         if (m.mn) return { mn: m.mn, q: m.q || 1 };
         const b = bestAttack(m.c);
-        return { custom: true, n: m.name, cr: m.cr || '0', hp: +m.c.hpMax || 1, ac: acOf(m.c), dpr: b.dpr, atk: b.atk, dex: +m.c.stats.DES || 10, q: m.q || 1 };
+        return { custom: true, n: m.name, cr: m.cr || '0', hp: +m.c.hpMax || 1, ac: acOf(m.c), dpr: b.dpr, atk: b.atk, dex: +m.c.stats.DES || 10, ini: m.c.iniz, q: m.q || 1 };
       });
       C.STORE.set(K, st); location.hash = '#incontri'; C.toast(`«${p.name}» caricato come incontro`);
     } else {

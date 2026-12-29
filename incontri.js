@@ -106,7 +106,7 @@ var INCONTRI = (function () {
   const encItems = () => st.enc.map(e => {
     if (e.custom) return Object.assign({}, e, { xp: C.XP[e.cr] || 0, hpN: +e.hp || 1, acN: +e.ac || 13 });
     const i = e.mn ? M.findIndex(x => x.n === e.mn) : e.i, m = M[i]; if (!m) return null;
-    return { i, q: e.q, n: m.n, cr: m.cr, xp: C.XP[m.cr] || 0, hpN: parseInt(m.hp, 10) || 1, acN: parseInt(m.ac, 10) || 10, dex: m.ab[1], m };
+    return { i, q: e.q, n: m.n, cr: m.cr, xp: C.XP[m.cr] || 0, hpN: parseInt(m.hp, 10) || 1, acN: parseInt(m.ac, 10) || 10, dex: m.ab[1], ini: m.ini, m };
   }).filter(Boolean);
 
   function srcOptions() {
@@ -118,7 +118,7 @@ var INCONTRI = (function () {
     const items = encItems(); if (!items.length) return;
     const members = items.map(x => {
       if (x.custom) {
-        const c = C.blankChar({ name: x.n, type: 'Mostro', hp: x.hpN, hpMax: x.hpN, acMode: String(x.acN), stats: { FOR: 10, DES: +x.dex || 10, COS: 10, INT: 10, SAG: 10, CAR: 10 } });
+        const c = C.blankChar({ name: x.n, type: 'Mostro', hp: x.hpN, hpMax: x.hpN, acMode: String(x.acN), stats: { FOR: 10, DES: +x.dex || 10, COS: 10, INT: 10, SAG: 10, CAR: 10 } }); if (x.ini != null && x.ini !== '') c.iniz = +x.ini;
         if (+x.dpr) c.weapons.push({ id: Math.random().toString(36).slice(2, 10), name: 'Attacco', stat: '', fixed: +x.atk || 3, dmg: String(Math.round(+x.dpr)), dtype: '', prof: true, magic: 0 });
         return { id: Math.random().toString(36).slice(2, 10), name: x.n, src: 'incontro', q: x.q, cr: x.cr, c };
       }
@@ -289,10 +289,10 @@ var INCONTRI = (function () {
   function sendOrdine() {
     const out = [];
     for (const x of encItems()) {
-      const group = st.sameInit ? C.rollInit(x.dex || 10) : null;
-      for (let j = 0; j < x.q; j++) { const r = group || C.rollInit(x.dex || 10); out.push({ name: x.q > 1 ? `${x.n} ${j + 1}` : x.n, value: r.value, txt: r.txt }); }
+      const group = st.sameInit ? C.rollInit(x.dex || 10, x.ini) : null;
+      for (let j = 0; j < x.q; j++) { const r = group || C.rollInit(x.dex || 10, x.ini); out.push({ name: x.q > 1 ? `${x.n} ${j + 1}` : x.n, value: r.value, txt: r.txt }); }
     }
-    if (st.withParty) party().list.filter(p => p.on && !p.manual).forEach(p => { const r = C.rollInit(p.c.stats.DES); out.push({ name: p.name, value: r.value, txt: r.txt }); });
+    if (st.withParty) party().list.filter(p => p.on && !p.manual).forEach(p => { const r = C.rollInit(p.c.stats.DES, p.c.iniz); out.push({ name: p.name, value: r.value, txt: r.txt }); });
     if (!out.length) return;
     C.addToOrdine(out);
     C.toast(`${out.length} combattenti aggiunti all'Ordine con iniziativa tirata`);

@@ -8,7 +8,7 @@ var PERSONALI = (function () {
   const KEYS = { NOME: 'n', FONTE: 's', MANUALE: 's', TAGLIA: 'sz', TIPO: 't', ALLINEAMENTO: 'al', CA: 'ac', CLASSE_ARMATURA: 'ac', PF: 'hp', PUNTI_FERITA: 'hp',
     VELOCITA: 'sp', TS: 'sv', TIRI_SALVEZZA: 'sv', ABILITA: 'sk', RESISTENZE: 'rs', IMMUNITA: 'im', IMMUNITA_AI_DANNI: 'im', VULNERABILITA: 'vu',
     IMMUNITA_CONDIZIONI: 'ci', IMMUNITA_ALLE_CONDIZIONI: 'ci', SENSI: 'se', LINGUE: 'lg', LINGUAGGI: 'lg', GS: 'cr', GRADO_DI_SFIDA: 'cr', AMBIENTE: 'env',
-    PERCEZIONE_PASSIVA: 'pp', INCANTESIMI: 'spl' };
+    PERCEZIONE_PASSIVA: 'pp', INCANTESIMI: 'spl', INIZIATIVA: 'ini', MODIFICATORE_INIZIATIVA: 'ini', BONUS_INIZIATIVA: 'ini' };
   const SECT = { TRATTI: 'tr', AZIONI: 'act', AZIONI_BONUS: 'ba', REAZIONI: 're', AZIONI_LEGGENDARIE: 'le', DESCRIZIONE: 'd' };
   const avg = d => { let t = 0; for (const m of String(d).replace(/\s+/g, '').matchAll(/([+-]?)(?:(\d*)d(\d+)|(\d+))/g)) { const s = m[1] === '-' ? -1 : 1; if (m[3]) t += s * (m[2] === '' ? 1 : +m[2]) * (+m[3] + 1) / 2; else if (m[4]) t += s * +m[4]; } return Math.floor(t); };
   const DMG_RE = /^((?:\s*[+-]?\s*(?:\d*d\d+|\d+))+)\s*(.*)$/i;
@@ -20,6 +20,7 @@ ALLINEAMENTO: neutrale malvagio
 CA: 14 (armatura naturale)
 PF: 52 (7d10+14)
 VELOCITÀ: 15 m
+INIZIATIVA: +2
 FOR 17 | DES 14 | COS 15 | INT 3 | SAG 12 | CAR 6
 TS: COS +4
 ABILITÀ: Percezione +3, Furtività +4
@@ -94,6 +95,7 @@ Branchi di questi lupi scheletrici vagano nei boschi dove si è combattuta un'an
       if (v === '—' || v === '-') continue;
       if (k === 'sz') m.sz = sizeCode(v);
       else if (k === 't') m.t = typeEn(v);
+      else if (k === 'ini') { const n = parseInt(v.replace('−', '-'), 10); if (!isNaN(n)) m.ini = n; else warn.push(`iniziativa non valida «${v}»`); }
       else if (k === 'cr') { const c = v.replace(/\s.*$/, '').replace(',', '.'); const ok = C.CR_LIST.includes(c) ? c : c === '0.5' ? '1/2' : c === '0.25' ? '1/4' : c === '0.125' ? '1/8' : ''; if (ok) m.cr = ok; else warn.push(`GS non valido «${v}»`); }
       else if (k === 'sp') m.sp = v.replace(/(\d+(?:[.,]\d+)?)\s*m\b/g, (_, n) => Math.round(parseFloat(n.replace(',', '.')) / 0.3) + ' ft.').replace(/\bvolo\b/i, 'fly').replace(/\bnuoto\b/i, 'swim').replace(/\bscalata\b/i, 'climb').replace(/\bscavo\b/i, 'burrow');
       else m[k] = v;
@@ -127,6 +129,27 @@ Branchi di questi lupi scheletrici vagano nei boschi dove si è combattuta un'an
     if (added || updated) { ta.value = ''; setEdit(null); }
     renderList();
   }
+  // un file con molti mostri (un manuale intero) diventa un «manuale importato» salvato in IndexedDB
+  async function importFile(file) {
+    const out = root.querySelector('#pm-msg');
+    let text; try { text = await file.text(); } catch (e) { C.toast('Non riesco a leggere il file.'); return; }
+    const blocks = text.split(/^\s*-{3,}\s*$/m).map(b => b.trim()).filter(Boolean);
+    if (!blocks.length) { C.toast('Nel file non trovo mostri.'); return; }
+    if (blocks.length <= 30) { root.querySelector('#pm-text').value = text; setEdit(null); importText(); return; }
+    out.innerHTML = `<p class="hint">Leggo ${blocks.length} mostri…</p>`;
+    await new Promise(r => setTimeout(r, 30));
+    const mons = []; const bad = [];
+    blocks.forEach((b, i) => { const r = parseOne(b); if (r.error) bad.push(i + 1); else { r.m.id = 'k' + i.toString(36) + Math.random().toString(36).slice(2, 7); mons.push(r.m); } });
+    const name = (mons[0] && mons[0].s && mons[0].s !== 'I miei mostri') ? mons[0].s : file.name.replace(/\.[^.]+$/, '');
+    try { await C.PACKS.put(name, mons); } catch (e) { out.innerHTML = '<p class="hint">Questo browser non permette di salvare un manuale così grande.</p>'; return; }
+    out.innerHTML = `<p class="ok">«${E(name)}»: ${mons.length} mostri importati${bad.length ? `, ${bad.length} blocchi non letti` : ''}. Li trovi in Mostri, filtrando per fonte.</p>`;
+    renderPacks();
+  }
+  function renderPacks() {
+    const box = root.querySelector('#pm-packs'), ps = C.PACKS.list;
+    root.querySelector('#pm-packs-box').hidden = !ps.length;
+    box.innerHTML = ps.map(p => `<div class="row pm-row" role="group"><span><b>${E(p.name)}</b><small>${p.monsters.length} mostri</small></span><span class="btnrow"><button class="btn small" data-pk="${E(p.name)}">Vedi in Mostri</button><button class="btn small" data-pkx="${E(p.name)}">Elimina</button></span></div>`).join('');
+  }
   function setEdit(id) {
     editId = id; root.querySelector('#pm-go').textContent = id ? 'Salva le modifiche' : 'Importa';
     root.querySelector('#pm-cancel').hidden = !id;
@@ -146,20 +169,29 @@ Branchi di questi lupi scheletrici vagano nei boschi dove si è combattuta un'an
     <div class="pm">
       <section class="panel gen-form"><h3>Importa da testo</h3>
         <textarea id="pm-text" rows="14" placeholder="Incolla qui il testo del mostro. Più mostri insieme vanno separati da una riga con ---" aria-label="Testo del mostro"></textarea>
-        <div class="btnrow"><button class="btn primary" id="pm-go">Importa</button><button class="btn" id="pm-cancel" hidden>Annulla modifica</button><button class="btn" id="pm-sample">Inserisci esempio</button><button class="btn" id="pm-help">Formato</button></div>
+        <div class="btnrow"><button class="btn primary" id="pm-go">Importa</button><button class="btn" id="pm-cancel" hidden>Annulla modifica</button><button class="btn" id="pm-sample">Inserisci esempio</button><button class="btn" id="pm-help">Formato</button><button class="btn" id="pm-file">Importa da file</button><input type="file" id="pm-fin" accept=".txt,text/plain" hidden></div>
         <div id="pm-msg" aria-live="polite"></div></section>
+      <section class="panel" id="pm-packs-box" hidden><h3>Manuali importati</h3><p class="hint">I mostri dei manuali importati da file compaiono in Mostri (filtra per fonte), negli Incontri, nei Party e si mandano alla Forgia e all'Ordine.</p><div class="saved" id="pm-packs"></div></section>
       <section class="panel"><div class="bar2"><h3>Elenco</h3><span class="btnrow"><span class="hint" id="pm-count"></span><button class="btn small" id="pm-copy">Copia tutti (backup)</button></span></div><div class="saved" id="pm-list"></div></section>
     </div>`;
     await C.loadMany(['monsters']).catch(() => {});
-    renderList();
+    renderList(); C.PACKS.load().then(renderPacks);
+    el.querySelector('#pm-fin').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) importFile(f); });
     el.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
       const find = id => (C.DATA.monsters || []).find(m => m.cu && m.id === id);
       if (b.id === 'pm-go') importText();
+      else if (b.id === 'pm-file') root.querySelector('#pm-fin').click();
+      else if (b.dataset.pk) { location.hash = '#mostri'; C.toast(`In Mostri apri «Altri filtri» e scegli Manuale: ${b.dataset.pk}`); }
+      else if (b.dataset.pkx) {
+        if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Conferma'; setTimeout(() => { b.dataset.sure = ''; b.textContent = 'Elimina'; }, 3000); return; }
+        C.PACKS.del(b.dataset.pkx).then(() => { renderPacks(); C.toast('Manuale eliminato'); });
+      }
       else if (b.id === 'pm-cancel') { setEdit(null); root.querySelector('#pm-text').value = ''; }
       else if (b.id === 'pm-sample') { root.querySelector('#pm-text').value = SAMPLE; setEdit(null); }
       else if (b.id === 'pm-help') C.openDlg('Formato del testo', `<p>Una riga per campo, poi le sezioni tra parentesi quadre. Più mostri si separano con una riga <code>---</code>. I campi che non servono si possono omettere.</p>
-        <pre class="fmt">NOME, FONTE, TAGLIA, TIPO, ALLINEAMENTO, CA, PF, VELOCITÀ
+        <pre class="fmt">NOME, FONTE, TAGLIA, TIPO, ALLINEAMENTO, CA, PF, VELOCITÀ,
+INIZIATIVA (es. +3; se manca vale la Destrezza)
 FOR 10 | DES 10 | COS 10 | INT 10 | SAG 10 | CAR 10
 TS, ABILITÀ, RESISTENZE, IMMUNITÀ, VULNERABILITÀ,
 IMMUNITÀ CONDIZIONI, SENSI, LINGUE, GS, AMBIENTE, INCANTESIMI
@@ -175,12 +207,12 @@ IMMUNITÀ CONDIZIONI, SENSI, LINGUE, GS, AMBIENTE, INCANTESIMI
       else if (b.dataset.v) { const m = find(b.dataset.v); if (m) C.openDlg(m.n, C.monsterHTML(m).replace(/<h2>.*?<\/h2>/, '')); }
       else if (b.dataset.e) { const m = list().find(x => x.id === b.dataset.e); if (m) { root.querySelector('#pm-text').value = m.raw; setEdit(m.id); root.querySelector('#pm-text').scrollIntoView({ behavior: 'smooth', block: 'center' }); } }
       else if (b.dataset.f) { const m = find(b.dataset.f); if (m) C.addToForgia([C.monsterToChar(m, m.n)]); }
-      else if (b.dataset.o) { const m = find(b.dataset.o); if (m) C.addToOrdine([Object.assign({ name: m.n }, C.rollInit(m.ab[1]))]); }
+      else if (b.dataset.o) { const m = find(b.dataset.o); if (m) C.addToOrdine([Object.assign({ name: m.n }, C.rollInit(m.ab[1], m.ini))]); }
       else if (b.dataset.x) {
         if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Conferma'; setTimeout(() => { b.dataset.sure = ''; b.textContent = 'Elimina'; }, 3000); return; }
         const arr = list().filter(x => x.id !== b.dataset.x); if (store(arr)) { if (editId === b.dataset.x) setEdit(null); renderList(); C.toast('Mostro eliminato'); }
       }
     });
   }
-  return { mount, refresh: () => { if (root) renderList(); } };
+  return { mount, refresh: () => { if (root) { renderList(); renderPacks(); } } };
 })();
