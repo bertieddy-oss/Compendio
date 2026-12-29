@@ -921,6 +921,7 @@ VIEWS.scheda = { mount: el => SCHEDA.mount(el, COMP), refresh: () => SCHEDA.refr
 VIEWS.incontri = { mount: el => INCONTRI.mount(el, COMP), refresh: () => INCONTRI.refresh() };
 VIEWS.personali = { mount: el => PERSONALI.mount(el, COMP), refresh: () => PERSONALI.refresh() };
 VIEWS.party = { mount: el => PARTY.mount(el, COMP), refresh: () => PARTY.refresh() };
+VIEWS.pacchetto = { mount: el => PACCHETTO.mount(el, COMP), refresh: () => PACCHETTO.refresh() };
 
 /* ================= strumenti incorporati ================= */
 const TOOLS = {
@@ -967,7 +968,7 @@ trButton();
 /* ================= navigazione ================= */
 const main = $('#main');
 const sections = {};
-const ORDER = ['mostri', 'personali', 'incantesimi', 'oggetti', 'classi', 'razze', 'talenti', 'png', 'estrattore', 'nomi', 'dungeon', 'scheda', 'party', 'incontri', 'forgia', 'ordine'];
+const ORDER = ['mostri', 'personali', 'incantesimi', 'oggetti', 'classi', 'razze', 'talenti', 'png', 'estrattore', 'nomi', 'dungeon', 'scheda', 'party', 'incontri', 'forgia', 'ordine', 'pacchetto'];
 let curView = null;
 function route() {
   let h = location.hash.slice(1); if (!ORDER.includes(h)) h = STORE.get('compendio-vista', 'mostri'); if (!ORDER.includes(h)) h = 'mostri';

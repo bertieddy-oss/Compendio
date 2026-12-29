@@ -682,5 +682,7 @@ Fogli A4 orizzontali con casella da 0,5 cm: 1 foglio = 55×36, 2×2 = 110×72, 3
     } catch (e) { H.toast('Questo file non è una mappa del compendio.'); }
   }
 
-  return { mount, refresh: () => { if (cur) draw(); } };
+  // ricarica le mappe salvate (dopo un pacchetto importato)
+  function reload() { if (!root) return; clearTimeout(saveT); const id = cur && cur.id; loadAll(); const m = maps.find(x => x.id === id); if (m) cur = m; undo = []; redo = []; updUndo(); mapList(); draw(); pagesHint(); }
+  return { mount, reload, refresh: () => { if (cur) draw(); } };
 })();
